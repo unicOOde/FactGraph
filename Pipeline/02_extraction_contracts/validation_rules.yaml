@@ -1,0 +1,413 @@
+# =============================================================================
+# validation_rules.yaml
+# All validation, exclusion, and quarantine rules for the extraction stage.
+# Each rule encodes one or more DQR flags or structural constraints from
+# 01_source_analysis. Rules are evaluated in listed order; first matching
+# action wins unless action is 'flag' (non-terminal).
+#
+# Stage: 02_extraction_contracts
+# Derived from: global_data_quality_risks + file_analyses in source_data_analysis.json
+# Generated: 2026-04-25
+#
+# ACTION VOCABULARY
+#   drop          — discard the record/field/edge entirely; do not write to graph
+#   quarantine    — write to a quarantine store with reason; exclude from main graph
+#   flag          — allow into graph but attach dqr_flag attribute; non-terminal
+#   attribute_drop— drop a specific field from the record but keep the record
+#   raise_error   — halt extraction for this record; log and skip
+#   warn          — log a warning; continue processing
+#   dedup         — deduplicate before processing; skip duplicate
+# =============================================================================
+
+validation_schema_version: "1.0"
+source_analysis_version: "Pipeline/01_source_analysis/source_data_analysis.json"
+
+rules:
+
+  # --------------------------------------------------------------------------
+  # IDENTITY & KEY VALIDATION
+  # --------------------------------------------------------------------------
+
+  VAL-001:
+    name: emp_id_format_check
+    dqr_ref: null
+    description: "Any field carrying an emp_id must match the canonical format."
+    applies_to:
+      sources: all
+      fields: [emp_id, sender_emp_id, recipient_emp_id, raised_by_emp_id,
+               business_representative_employee, management_representative_employee,
+               employee_id]
+    condition: "value does not match regex ^emp_[0-9]{4}$"
+    action: drop
+    action_detail: "Drop the edge or record referencing this malformed emp_id"
+    message: "emp_id '{value}' does not match emp_XXXX format"
+
+  VAL-002:
+    name: customer_id_format_check
+    dqr_ref: DQR-005
+    description: "customer_id must be a 5-char uppercase Northwind code. 'ADDED' is anomalous."
+    applies_to:
+      sources: [SRC-004, SRC-006, SRC-007, SRC-008, SRC-016]
+      fields: [customer_id]
+    rules:
+      - condition: "value == 'ADDED'"
+        action: quarantine
+        action_detail: "Write to quarantine_customers store; exclude from Customer entity table and all joins"
+        message: "customer_id='ADDED' is anomalous (DQR-005)"
+      - condition: "value does not match regex ^[A-Z]{5}$"
+        action: quarantine
+        action_detail: "Write to quarantine_customers store"
+        message: "customer_id '{value}' does not match 5-char Northwind format"
+
+  VAL-003:
+    name: product_id_format_check
+    dqr_ref: null
+    description: "product_id must match the Amazon ASIN format."
+    applies_to:
+      sources: [SRC-005, SRC-006, SRC-007, SRC-008, SRC-016]
+      fields: [product_id]
+    condition: "value does not match regex ^[A-Z0-9]{10}$"
+    action: drop
+    message: "product_id '{value}' does not match ASIN format ^[A-Z0-9]{10}$"
+
+  VAL-004:
+    name: uuid_format_check
+    dqr_ref: null
+    description: "UUID primary key fields must be valid UUID v4."
+    applies_to:
+      sources: [SRC-001, SRC-003, SRC-007, SRC-009, SRC-012]
+      fields: [client_id, conversation_id, chat_id, email_id, resume_id]
+    condition: "value does not match UUID v4 regex"
+    action: drop
+    message: "UUID field '{field}' has invalid value '{value}'"
+
+  VAL-005:
+    name: vendor_id_format_check
+    dqr_ref: DQR-007
+    description: "Vendor IDs (source field: client_id) must match CLNT-XXXX. Renamed to vendor_id at ingest."
+    applies_to:
+      sources: [SRC-002]
+      fields: [client_id]    # checked before rename to vendor_id
+    condition: "value does not match regex ^CLNT-[0-9]+$"
+    action: quarantine
+    message: "vendor client_id '{value}' does not match CLNT-XXXX format (DQR-007)"
+
+  # --------------------------------------------------------------------------
+  # DATA QUALITY RISK EXCLUSIONS
+  # --------------------------------------------------------------------------
+
+  VAL-006:
+    name: doj_synthetic_constant_exclusion
+    dqr_ref: DQR-001
+    severity: high
+    description: >
+      DOJ (Date of Joining) in employees.json is '03-01-2012' for all sampled records —
+      a synthetic generation artifact. The field must be dropped entirely from extraction
+      to prevent corrupt temporal inferences (tenure calculations, cohort analysis, etc.)
+    applies_to:
+      sources: [SRC-011]
+      fields: [DOJ]
+    condition: always
+    action: attribute_drop
+    action_detail: "Remove DOJ field from Employee node before writing to graph"
+    message: "DQR-001: DOJ dropped — synthetic constant '03-01-2012'"
+
+  VAL-007:
+    name: review_content_dedup_enforcement
+    dqr_ref: DQR-002
+    severity: high
+    description: >
+      review_content in product_sentiment.json is identical across all customer rows for
+      the same product_id. GLiNER must run once per unique product_id, not per row.
+      Duplicate GLiNER runs on the same content will produce duplicate mentions in the graph.
+    applies_to:
+      sources: [SRC-008]
+      fields: [review_content, review_title]
+    condition: "processing a row whose product_id has already been passed to GLiNER"
+    action: dedup
+    action_detail: "Skip GLiNER call; reuse provenance records from first row with this product_id"
+    message: "DQR-002: duplicate review_content for product_id '{product_id}' — skipping GLiNER"
+
+  VAL-008:
+    name: resume_emp_id_linkage_flag
+    dqr_ref: DQR-003
+    severity: high
+    description: >
+      emp_id in resume_information.csv does not match the resume owner name in the
+      content field. All entity links produced from this source must carry
+      linkage_confidence=low and dqr_flag=DQR-003 until manual verification.
+    applies_to:
+      sources: [SRC-012]
+      fields: [emp_id]
+    condition: always
+    action: flag
+    action_detail: >
+      Set provenance.dqr_flags = ['DQR-003'] and
+      provenance.resolution_status = 'provisional' on all edges from SRC-012.
+      Do NOT drop — the data is still useful, just unverified.
+    message: "DQR-003: emp_id linkage in resume_information.csv is provisional"
+
+  VAL-009:
+    name: email_signature_identity_block
+    dqr_ref: DQR-004
+    severity: medium
+    description: >
+      The signature field in emails.json references a different employee than the sender.
+      It must be excluded from all extraction paths. Any attempt to use signature for
+      identity inference must raise an error.
+    applies_to:
+      sources: [SRC-009]
+      fields: [signature]
+    condition: always
+    action: attribute_drop
+    action_detail: "Remove signature from extraction payload before any processing"
+    raise_if_used: true
+    raise_message: "DQR-004: signature field must NOT be used for identity extraction in SRC-009"
+
+  VAL-010:
+    name: customers_broken_path_correction
+    dqr_ref: DQR-006
+    severity: medium
+    description: >
+      DQR-006 REVISED: Customer_orders/ directory IS present on disk with ~91 invoice PDFs.
+      The original risk about broken paths is partially mitigated.
+      However, order_list_path and financial_summary_path still reference non-existent
+      'Financial System/Customer_orders/' paths. Only invoice_path is resolvable.
+    applies_to:
+      sources: [SRC-004]
+      fields: [order_list_path, financial_summary_path]
+    condition: always
+    action: flag
+    action_detail: "Store path as attribute but flag as unresolvable; do not attempt file access"
+    message: "DQR-006: order_list_path and financial_summary_path reference non-existent directory"
+    resolvable_field: invoice_path
+    invoice_path_note: "invoice_path resolves to Customer_orders/invoice_<customer_id>.pdf — confirmed present"
+
+  VAL-011:
+    name: vendor_client_id_namespace_collision
+    dqr_ref: DQR-007
+    severity: medium
+    description: >
+      vendors.json uses a field named client_id with CLNT-XXXX format. This collides
+      with clients.json client_id (UUID format). The field MUST be renamed to vendor_id
+      at ingest before any join or entity resolution. Downstream rules must verify
+      the rename was applied.
+    applies_to:
+      sources: [SRC-002]
+      fields: [client_id]
+    condition: "field has not been renamed to vendor_id by pre_processing step"
+    action: raise_error
+    message: "DQR-007: SRC-002 client_id must be renamed to vendor_id before entity resolution"
+
+  VAL-012:
+    name: github_issue_created_at_exclusion
+    dqr_ref: DQR-008
+    severity: low
+    description: >
+      issues.created_at in GitHub.json is '2025-05-08' for all records — generation artifact.
+      Drop from graph to prevent corrupt temporal inference on issue timelines.
+    applies_to:
+      sources: [SRC-015]
+      fields: [issues.created_at]
+    condition: always
+    action: attribute_drop
+    message: "DQR-008: issues.created_at dropped — constant '2025-05-08' generation artifact"
+
+  VAL-013:
+    name: policy_placeholder_exclusion
+    dqr_ref: DQR-009
+    severity: low
+    description: >
+      Employee Handbook PDF contains unfilled template placeholders of the form
+      '[Provide a detailed description...]'. Sections containing these must be
+      flagged as incomplete. GLiNER must not run on placeholder text.
+    applies_to:
+      sources: [SRC-017]
+      fields: [section_text]
+    condition: "section_text matches regex \\[Provide a detailed description[^\\]]*\\]"
+    action: flag
+    action_detail: >
+      Replace placeholder text with empty string or '[PLACEHOLDER]' marker.
+      Set PolicySection.section_completeness = 'incomplete'.
+      Do not pass placeholder spans to GLiNER.
+    message: "DQR-009: unfilled placeholder in Employee Handbook — section marked incomplete"
+
+  VAL-014:
+    name: price_field_format_enforcement
+    dqr_ref: DQR-010
+    severity: medium
+    description: >
+      Price fields (discounted_price, actual_price) use ₹-prefixed strings with commas
+      throughout the CRM domain. These must be cleaned before numeric operations or
+      graph property writes. Raw strings must not be written as numeric properties.
+    applies_to:
+      sources: [SRC-005, SRC-006, SRC-007]
+      fields: [discounted_price, actual_price, discount_percentage]
+    condition: "value matches regex ^₹[0-9,]+"
+    action: flag
+    action_detail: >
+      Apply strip_rupee_symbol_and_commas parser before writing numeric property.
+      Write both raw_string (for audit) and parsed_float (for computation).
+    message: "DQR-010: ₹-prefixed price string requires parsing — applying strip_rupee_symbol_and_commas"
+
+  VAL-015:
+    name: post_surrogate_key_required
+    dqr_ref: DQR-011
+    severity: medium
+    description: >
+      posts.json has no post_id field and no timestamp. A surrogate key must be
+      generated before any extraction or edge creation. Failure to do so will
+      produce duplicate nodes in the graph.
+    applies_to:
+      sources: [SRC-010]
+      fields: [post_id]   # virtual — must be generated
+    condition: "post_id surrogate has not been computed before entity write"
+    action: raise_error
+    message: "DQR-011: post_id surrogate key must be computed (sha256(Title+emp_id+Post[:100])) before graph write"
+
+  VAL-016:
+    name: invoice_incomplete_structure_flag
+    dqr_ref: DQR-012
+    severity: low
+    description: >
+      Invoice PDFs lack invoice number, date, total amount, tax, and payment terms.
+      Invoice entities must be written with completeness=partial and the missing
+      fields listed explicitly.
+    applies_to:
+      sources: [SRC-016]
+    condition: always
+    action: flag
+    action_detail: >
+      Set Invoice.completeness = 'partial'.
+      Set Invoice.missing_fields = ['invoice_number','invoice_date','total_amount','tax','payment_terms'].
+    message: "DQR-012: invoice PDF is structurally incomplete — flagged as partial"
+
+  VAL-017:
+    name: it_ticket_id_surrogate_required
+    dqr_ref: DQR-013
+    severity: low
+    description: >
+      The id field in it_tickets.json is a non-sequential integer stored as string —
+      unreliable as a primary key. A surrogate key must be generated before extraction.
+    applies_to:
+      sources: [SRC-014]
+      fields: [ticket_id]   # virtual — must be generated
+    condition: "ticket_id surrogate has not been computed before entity write"
+    action: raise_error
+    message: "DQR-013: ticket_id surrogate key must be computed (sha256(id+raised_by_emp_id)) before graph write"
+
+  # --------------------------------------------------------------------------
+  # STRUCTURAL INTEGRITY RULES (not from DQR — from ontology constraints)
+  # --------------------------------------------------------------------------
+
+  VAL-018:
+    name: no_self_loop_org_hierarchy
+    dqr_ref: null
+    description: "An employee cannot report to themselves."
+    applies_to:
+      sources: [SRC-011]
+      relationship: REPORTS_TO
+    condition: "subject.emp_id == object.emp_id (reports_to == emp_id)"
+    action: drop
+    message: "Self-loop in org hierarchy: {emp_id} reports_to itself — dropped"
+
+  VAL-019:
+    name: gliner_confidence_threshold_enforcement
+    dqr_ref: null
+    description: >
+      GLiNER mentions below their label pack's confidence_threshold must be dropped
+      before graph write. This rule is evaluated per label pack.
+    applies_to:
+      sources: all
+      extraction_method: gliner
+    thresholds:
+      core_enterprise: 0.60
+      crm_support: 0.60
+      technical_it: 0.55
+      hr_resume: 0.60
+      policy_doc: 0.65
+    condition: "provenance.confidence < threshold_for_label_pack"
+    action: drop
+    message: "GLiNER mention '{span_text}' ({label}) confidence {confidence} below threshold {threshold} — dropped"
+
+  VAL-020:
+    name: so_owner_user_id_not_as_fk
+    dqr_ref: null
+    description: >
+      StackOverflowPost.OwnerUserId is a SO integer and must never be used as an FK
+      to Employee. Only employee_id (emp_XXXX) may be used for that edge.
+    applies_to:
+      sources: [SRC-013]
+      fields: [OwnerUserId]
+    condition: "attempt to create Employee←→StackOverflowPost edge using OwnerUserId"
+    action: raise_error
+    message: "OwnerUserId is a SO integer — must NOT be used as FK to Employee (use employee_id)"
+
+  VAL-021:
+    name: pdf_table_product_id_validation
+    dqr_ref: null
+    description: "Product IDs extracted from invoice PDF tables must be validated as ASINs."
+    applies_to:
+      sources: [SRC-016]
+      extraction_method: pdf_table_parse
+      fields: [product_id]
+    condition: "extracted value does not match ^[A-Z0-9]{10}$"
+    action: flag
+    action_detail: "Write InvoiceLineItem with product_id_raw=value and product_id=null; flag for manual review"
+    message: "PDF-extracted product_id '{value}' does not match ASIN format"
+
+  VAL-022:
+    name: gliner_id_field_protection
+    dqr_ref: null
+    description: >
+      Structured ID fields must never be passed to GLiNER. This rule prevents
+      accidental routing of emp_id, UUID, ASIN, or other ID fields into GLiNER.
+    applies_to:
+      sources: all
+      fields: [emp_id, client_id, vendor_id, customer_id, product_id, email_id,
+               chat_id, conversation_id, sales_record_id, resume_id, so_id,
+               sender_emp_id, recipient_emp_id, raised_by_emp_id, employee_id,
+               business_representative_employee, management_representative_employee]
+    condition: "field is routed to GLiNER extraction"
+    action: raise_error
+    message: "ID field '{field}' must not be passed to GLiNER — use structured_read routing only"
+
+  VAL-023:
+    name: invoice_added_customer_quarantine
+    dqr_ref: DQR-005
+    description: "invoice_ADDED.pdf corresponds to the anomalous customer_id='ADDED'."
+    applies_to:
+      sources: [SRC-016]
+    condition: "extracted customer_id == 'ADDED' OR filename == 'invoice_ADDED.pdf'"
+    action: quarantine
+    action_detail: "Write to quarantine_invoices store; do not create Customer or Invoice edges"
+    message: "DQR-005: invoice_ADDED.pdf quarantined — corresponds to anomalous customer_id='ADDED'"
+
+  VAL-024:
+    name: github_issue_single_object_schema
+    dqr_ref: null
+    description: >
+      GitHub.json issues field is a single object, not an array. Processing code
+      must not attempt to iterate it as an array. If the field is an array in any
+      record, flag for schema drift.
+    applies_to:
+      sources: [SRC-015]
+      fields: [issues]
+    condition: "typeof(issues) == 'array'"
+    action: flag
+    action_detail: "Log schema_drift warning; process first element only"
+    message: "SRC-015: issues field is unexpectedly an array — schema drift detected"
+
+  VAL-025:
+    name: resume_content_two_stage_parse_required
+    dqr_ref: null
+    description: >
+      resume_information.csv content field contains markdown wrapping embedded JSON.
+      GLiNER must not be applied to the raw content string — it must first be
+      parsed through extract_json_from_markdown to yield plain text.
+    applies_to:
+      sources: [SRC-012]
+      fields: [content]
+    condition: "GLiNER is invoked on raw content before extract_json_from_markdown pre_parse"
+    action: raise_error
+    message: "SRC-012 content field requires extract_json_from_markdown pre_parse before GLiNER"

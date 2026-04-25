@@ -1,0 +1,494 @@
+# =============================================================================
+# source_routing.yaml
+# Flat routing table consumed by contract_loader.get_route(source_id, field)
+# Stage: 02_extraction_contracts → consumed by Stage 03 (run_pilot.py)
+# Generated: 2026-04-25  |  schema_version: 2.0
+#
+# extraction_method vocabulary:
+#   deterministic  — structured FK/ID field; read directly, no model
+#   gliner_ner     — GLiNER entity extraction on this prose field
+#   gliner_relation— GLiNER relation extraction on this prose field
+#   parser_only    — PDF/code parse; no GLiNER
+#   excluded       — blocked field; raises error if routed to any model
+#
+# TASK-03 runner only acts on gliner_ner / gliner_relation routes.
+# Deterministic and parser_only routes are resolved outside the runner.
+# Per-source pre_processing and file paths are in source_metadata below.
+# =============================================================================
+
+routing_schema_version: "2.0"
+
+# ---------------------------------------------------------------------------
+# ROUTES — flat list; contract_loader indexes by (source_id, field)
+# ---------------------------------------------------------------------------
+
+routes:
+
+  # -- SRC-001 Business/clients.json -- all deterministic, no prose --
+  - { source_id: SRC-001, field: client_id,                         extraction_method: deterministic }
+  - { source_id: SRC-001, field: client_name,                       extraction_method: deterministic }
+  - { source_id: SRC-001, field: industry,                          extraction_method: deterministic }
+  - { source_id: SRC-001, field: address,                           extraction_method: deterministic }
+  - { source_id: SRC-001, field: city,                              extraction_method: deterministic }
+  - { source_id: SRC-001, field: state,                             extraction_method: deterministic }
+  - { source_id: SRC-001, field: country,                           extraction_method: deterministic }
+  - { source_id: SRC-001, field: phone,                             extraction_method: deterministic }
+  - { source_id: SRC-001, field: email,                             extraction_method: deterministic }
+  - { source_id: SRC-001, field: website,                           extraction_method: deterministic }
+  - { source_id: SRC-001, field: contract_start_date,               extraction_method: deterministic }
+  - { source_id: SRC-001, field: contract_end_date,                 extraction_method: deterministic }
+  - { source_id: SRC-001, field: contract_value,                    extraction_method: deterministic }
+  - { source_id: SRC-001, field: payment_terms,                     extraction_method: deterministic }
+  - { source_id: SRC-001, field: status,                            extraction_method: deterministic }
+  - { source_id: SRC-001, field: business_representative_employee,  extraction_method: deterministic }
+
+  # -- SRC-002 Business/vendors.json -- all deterministic --
+  - { source_id: SRC-002, field: client_id,                         extraction_method: deterministic }  # renamed → vendor_id at ingest
+  - { source_id: SRC-002, field: vendor_name,                       extraction_method: deterministic }
+  - { source_id: SRC-002, field: industry,                          extraction_method: deterministic }
+  - { source_id: SRC-002, field: address,                           extraction_method: deterministic }
+  - { source_id: SRC-002, field: city,                              extraction_method: deterministic }
+  - { source_id: SRC-002, field: country,                           extraction_method: deterministic }
+  - { source_id: SRC-002, field: contract_value,                    extraction_method: deterministic }
+  - { source_id: SRC-002, field: status,                            extraction_method: deterministic }
+  - { source_id: SRC-002, field: management_representative_employee,extraction_method: deterministic }
+
+  # -- SRC-003 Collaboration/conversations.json --
+  - { source_id: SRC-003, field: conversation_id,  extraction_method: deterministic }
+  - { source_id: SRC-003, field: sender_emp_id,    extraction_method: deterministic }
+  - { source_id: SRC-003, field: recipient_emp_id, extraction_method: deterministic }
+  - { source_id: SRC-003, field: date,             extraction_method: deterministic }
+  - source_id: SRC-003
+    field: text
+    extraction_method: gliner_ner
+    label_pack: core_enterprise
+    confidence_threshold: 0.60
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-004 CRM/customers.json -- all deterministic --
+  - { source_id: SRC-004, field: customer_id,            extraction_method: deterministic }
+  - { source_id: SRC-004, field: customer_name,          extraction_method: deterministic }
+  - { source_id: SRC-004, field: order_list_path,        extraction_method: deterministic }
+  - { source_id: SRC-004, field: invoice_path,           extraction_method: deterministic }
+  - { source_id: SRC-004, field: financial_summary_path, extraction_method: deterministic }
+
+  # -- SRC-005 CRM/products.json --
+  - { source_id: SRC-005, field: product_id,       extraction_method: deterministic }
+  - { source_id: SRC-005, field: product_name,     extraction_method: deterministic }
+  - { source_id: SRC-005, field: category,         extraction_method: deterministic }
+  - { source_id: SRC-005, field: discounted_price, extraction_method: deterministic }
+  - { source_id: SRC-005, field: actual_price,     extraction_method: deterministic }
+  - { source_id: SRC-005, field: rating,           extraction_method: deterministic }
+  - source_id: SRC-005
+    field: about_product
+    extraction_method: gliner_ner
+    label_pack: crm_support
+    confidence_threshold: 0.60
+    chunking_strategy: null
+    pre_parse: pipe_split_bullets
+    output_target: mentions.jsonl
+
+  # -- SRC-006 CRM/sales.json -- all deterministic --
+  - { source_id: SRC-006, field: sales_record_id,     extraction_method: deterministic }
+  - { source_id: SRC-006, field: product_id,          extraction_method: deterministic }
+  - { source_id: SRC-006, field: customer_id,         extraction_method: deterministic }
+  - { source_id: SRC-006, field: discounted_price,    extraction_method: deterministic }
+  - { source_id: SRC-006, field: actual_price,        extraction_method: deterministic }
+  - { source_id: SRC-006, field: discount_percentage, extraction_method: deterministic }
+  - { source_id: SRC-006, field: Date_of_Purchase,    extraction_method: deterministic }
+
+  # -- SRC-007 CRM/Customer Support/customer_support_chats.json --
+  - { source_id: SRC-007, field: chat_id,          extraction_method: deterministic }
+  - { source_id: SRC-007, field: product_id,       extraction_method: deterministic }
+  - { source_id: SRC-007, field: product_name,     extraction_method: deterministic }
+  - { source_id: SRC-007, field: customer_id,      extraction_method: deterministic }
+  - { source_id: SRC-007, field: customer_name,    extraction_method: deterministic }
+  - { source_id: SRC-007, field: emp_id,           extraction_method: deterministic }
+  - { source_id: SRC-007, field: interaction_date, extraction_method: deterministic }
+  - source_id: SRC-007
+    field: text
+    extraction_method: gliner_ner
+    label_pack: crm_support
+    confidence_threshold: 0.60
+    chunking_strategy: MH-SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-008 CRM/Product Sentiment/product_sentiment.json --
+  - { source_id: SRC-008, field: product_id,    extraction_method: deterministic }
+  - { source_id: SRC-008, field: customer_id,   extraction_method: deterministic }
+  - { source_id: SRC-008, field: product_name,  extraction_method: deterministic }
+  - { source_id: SRC-008, field: customer_name, extraction_method: deterministic }
+  - { source_id: SRC-008, field: rating,        extraction_method: deterministic }
+  - { source_id: SRC-008, field: image_urls,    extraction_method: excluded,
+      reason: "Amazon CDN URLs — not useful for graph construction" }
+  - source_id: SRC-008
+    field: review_title
+    extraction_method: gliner_ner
+    label_pack: crm_support
+    confidence_threshold: 0.60
+    chunking_strategy: null
+    dedup_key: product_id          # DQR-002: run once per unique product_id
+    output_target: mentions.jsonl
+  - source_id: SRC-008
+    field: review_content
+    extraction_method: gliner_ner
+    label_pack: crm_support
+    confidence_threshold: 0.60
+    chunking_strategy: SW512-50
+    dedup_key: product_id          # DQR-002: run once per unique product_id
+    output_target: mentions.jsonl
+
+  # -- SRC-009 Enterprise_Mail_System/emails.json --
+  - { source_id: SRC-009, field: email_id,          extraction_method: deterministic }
+  - { source_id: SRC-009, field: thread_id,         extraction_method: deterministic }
+  - { source_id: SRC-009, field: date,              extraction_method: deterministic }
+  - { source_id: SRC-009, field: sender_name,       extraction_method: deterministic }
+  - { source_id: SRC-009, field: sender_email,      extraction_method: deterministic }
+  - { source_id: SRC-009, field: sender_emp_id,     extraction_method: deterministic }
+  - { source_id: SRC-009, field: recipient_name,    extraction_method: deterministic }
+  - { source_id: SRC-009, field: recipient_email,   extraction_method: deterministic }
+  - { source_id: SRC-009, field: recipient_emp_id,  extraction_method: deterministic }
+  - { source_id: SRC-009, field: importance,        extraction_method: deterministic }
+  - { source_id: SRC-009, field: category,          extraction_method: deterministic }
+  - { source_id: SRC-009, field: signature,         extraction_method: excluded,
+      reason: "DQR-004 — references a different employee than sender",
+      validation_rule: VAL-009 }
+  - source_id: SRC-009
+    field: subject
+    extraction_method: gliner_ner
+    label_pack: core_enterprise
+    confidence_threshold: 0.60
+    chunking_strategy: null
+    output_target: mentions.jsonl
+  - source_id: SRC-009
+    field: body
+    extraction_method: gliner_ner
+    label_pack: core_enterprise
+    confidence_threshold: 0.60
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-010 Enterprise_Social_Platform/posts.json --
+  - { source_id: SRC-010, field: emp_id,  extraction_method: deterministic }
+  - { source_id: SRC-010, field: author,  extraction_method: deterministic }
+  - source_id: SRC-010
+    field: Title
+    extraction_method: gliner_ner
+    label_pack: core_enterprise
+    confidence_threshold: 0.60
+    chunking_strategy: null
+    output_target: mentions.jsonl
+  - source_id: SRC-010
+    field: Post
+    extraction_method: gliner_ner
+    label_pack: core_enterprise
+    confidence_threshold: 0.60
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-011 HR/Employees/employees.json --
+  - { source_id: SRC-011, field: emp_id,             extraction_method: deterministic }
+  - { source_id: SRC-011, field: Name,               extraction_method: deterministic }
+  - { source_id: SRC-011, field: email,              extraction_method: deterministic }
+  - { source_id: SRC-011, field: category,           extraction_method: deterministic }
+  - { source_id: SRC-011, field: Level,              extraction_method: deterministic }
+  - { source_id: SRC-011, field: Salary,             extraction_method: deterministic }
+  - { source_id: SRC-011, field: DOL,                extraction_method: deterministic }
+  - { source_id: SRC-011, field: Age,                extraction_method: deterministic }
+  - { source_id: SRC-011, field: Performance_Rating, extraction_method: deterministic }
+  - { source_id: SRC-011, field: Marital_Status,     extraction_method: deterministic }
+  - { source_id: SRC-011, field: Gender,             extraction_method: deterministic }
+  - { source_id: SRC-011, field: is_valid,           extraction_method: deterministic }
+  - { source_id: SRC-011, field: skills,             extraction_method: deterministic }
+  - { source_id: SRC-011, field: Experience,         extraction_method: deterministic }
+  - { source_id: SRC-011, field: leave_balance,      extraction_method: deterministic }
+  - { source_id: SRC-011, field: leave_taken,        extraction_method: deterministic }
+  - { source_id: SRC-011, field: leave_type,         extraction_method: deterministic }
+  - { source_id: SRC-011, field: reports_to,         extraction_method: deterministic }
+  - { source_id: SRC-011, field: reportees,          extraction_method: deterministic }
+  - { source_id: SRC-011, field: DOJ,                extraction_method: excluded,
+      reason: "DQR-001 — synthetic constant '03-01-2012'",
+      validation_rule: VAL-006 }
+  - source_id: SRC-011
+    field: description
+    extraction_method: gliner_ner
+    label_pack: hr_resume
+    confidence_threshold: 0.60
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-012 HR/Resume/resume_information.csv --
+  - { source_id: SRC-012, field: resume_id,    extraction_method: deterministic }
+  - { source_id: SRC-012, field: emp_id,       extraction_method: deterministic }  # linkage_confidence: low — DQR-003
+  - { source_id: SRC-012, field: category,     extraction_method: deterministic }
+  - { source_id: SRC-012, field: name,         extraction_method: deterministic }
+  - { source_id: SRC-012, field: email,        extraction_method: deterministic }
+  - { source_id: SRC-012, field: created_date, extraction_method: deterministic }
+  - { source_id: SRC-012, field: file_path,    extraction_method: deterministic }
+  - source_id: SRC-012
+    field: content
+    extraction_method: gliner_ner
+    label_pack: hr_resume
+    confidence_threshold: 0.60
+    chunking_strategy: RS
+    pre_parse: extract_json_from_markdown
+    linkage_confidence: low        # DQR-003
+    output_target: mentions.jsonl
+
+  # -- SRC-013 Inazuma_overflow/overflow.json --
+  - { source_id: SRC-013, field: Id,               extraction_method: deterministic }  # → so_id
+  - { source_id: SRC-013, field: PostTypeId,        extraction_method: deterministic }
+  - { source_id: SRC-013, field: ParentId,          extraction_method: deterministic }
+  - { source_id: SRC-013, field: AcceptedAnswerId,  extraction_method: deterministic }
+  - { source_id: SRC-013, field: Score,             extraction_method: deterministic }
+  - { source_id: SRC-013, field: ViewCount,         extraction_method: deterministic }
+  - { source_id: SRC-013, field: Tags,              extraction_method: deterministic }
+  - { source_id: SRC-013, field: OwnerUserId,       extraction_method: deterministic }
+  - { source_id: SRC-013, field: LastEditorUserId,  extraction_method: deterministic }
+  - { source_id: SRC-013, field: CreationDate,      extraction_method: deterministic }
+  - { source_id: SRC-013, field: LastActivityDate,  extraction_method: deterministic }
+  - { source_id: SRC-013, field: employee_id,       extraction_method: deterministic }
+  - { source_id: SRC-013, field: employee_Name,     extraction_method: deterministic }
+  - source_id: SRC-013
+    field: Title
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: null
+    output_target: mentions.jsonl
+  - source_id: SRC-013
+    field: Body
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: SW512-50
+    pre_parse: strip_html
+    output_target: mentions.jsonl
+
+  # -- SRC-014 IT_Service_Management/it_tickets.json --
+  - { source_id: SRC-014, field: id,               extraction_method: deterministic }
+  - { source_id: SRC-014, field: priority,          extraction_method: deterministic }
+  - { source_id: SRC-014, field: raised_by_emp_id,  extraction_method: deterministic }
+  - { source_id: SRC-014, field: assigned_date,     extraction_method: deterministic }
+  - { source_id: SRC-014, field: emp_id,            extraction_method: deterministic }
+  - source_id: SRC-014
+    field: Issue
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+  - source_id: SRC-014
+    field: Resolution
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-015 Workspace/GitHub/GitHub.json --
+  - { source_id: SRC-015, field: repo_name,       extraction_method: deterministic }
+  - { source_id: SRC-015, field: path,            extraction_method: deterministic }
+  - { source_id: SRC-015, field: copies,          extraction_method: deterministic }
+  - { source_id: SRC-015, field: size,            extraction_method: deterministic }
+  - { source_id: SRC-015, field: license,         extraction_method: deterministic }
+  - { source_id: SRC-015, field: hash,            extraction_method: deterministic }
+  - { source_id: SRC-015, field: emp_id,          extraction_method: deterministic }
+  - { source_id: SRC-015, field: creation_date,   extraction_method: deterministic }
+  - { source_id: SRC-015, field: language,        extraction_method: deterministic }
+  - { source_id: SRC-015, field: issues.id,       extraction_method: deterministic }
+  - { source_id: SRC-015, field: issues.status,   extraction_method: deterministic }
+  - { source_id: SRC-015, field: issues.created_at, extraction_method: excluded,
+      reason: "DQR-008 — constant '2025-05-08' generation artifact",
+      validation_rule: VAL-012 }
+  - source_id: SRC-015
+    field: code
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: FB512
+    pre_parse: extract_code_comments_and_identifiers   # do not pass raw source to GLiNER
+    gliner_scope: symbol_names_library_refs_todo_fixme_comments_only
+    output_target: mentions.jsonl
+  - source_id: SRC-015
+    field: issues.title
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: null
+    output_target: mentions.jsonl
+  - source_id: SRC-015
+    field: issues.description
+    extraction_method: gliner_ner
+    label_pack: technical_it
+    confidence_threshold: 0.55
+    chunking_strategy: SW512-50
+    output_target: mentions.jsonl
+
+  # -- SRC-016 Customer_orders/invoice_*.pdf -- table parse only, no GLiNER --
+  - { source_id: SRC-016, field: customer_id,      extraction_method: parser_only }
+  - { source_id: SRC-016, field: customer_name,    extraction_method: parser_only }
+  - { source_id: SRC-016, field: product_id,       extraction_method: parser_only }
+  - { source_id: SRC-016, field: product_name,     extraction_method: parser_only }
+  - { source_id: SRC-016, field: discounted_price, extraction_method: parser_only }
+  - { source_id: SRC-016, field: actual_price,     extraction_method: parser_only }
+  - { source_id: SRC-016, field: category,         extraction_method: parser_only }
+
+  # -- SRC-017 Policy_Documents/*.pdf --
+  - { source_id: SRC-017, field: policy_id,     extraction_method: parser_only }
+  - { source_id: SRC-017, field: title,         extraction_method: parser_only }
+  - { source_id: SRC-017, field: section_title, extraction_method: parser_only }
+  - source_id: SRC-017
+    field: section_text
+    extraction_method: gliner_ner
+    label_pack: policy_doc
+    confidence_threshold: 0.65
+    chunking_strategy: SW512-50
+    pre_parse: strip_template_placeholders
+    output_target: mentions.jsonl
+
+# ---------------------------------------------------------------------------
+# SOURCE METADATA — file paths, formats, surrogate keys, pre_processing
+# Used by contract_loader to open files and prepare records before routing.
+# ---------------------------------------------------------------------------
+
+source_metadata:
+
+  SRC-001:
+    file_path: "Dataset/Business_and_Management/clients.json"
+    format: json
+    record_id_field: client_id
+
+  SRC-002:
+    file_path: "Dataset/Business_and_Management/vendors.json"
+    format: json
+    record_id_field: client_id
+    pre_processing:
+      - { type: field_rename, from: client_id, to: vendor_id }
+
+  SRC-003:
+    file_path: "Dataset/Collaboration_tools/conversations.json"
+    format: json
+    record_id_field: conversation_id
+    stream: true   # 6MB
+
+  SRC-004:
+    file_path: "Dataset/Customer_Relation_Management/customers.json"
+    format: json
+    record_id_field: customer_id
+    pre_processing:
+      - { type: record_filter, field: customer_id, condition: "== 'ADDED'", action: quarantine }
+
+  SRC-005:
+    file_path: "Dataset/Customer_Relation_Management/products.json"
+    format: json
+    record_id_field: product_id
+    stream: true   # 1.5MB
+    pre_processing:
+      - { type: field_parse, field: category,        parser: pipe_split_hierarchy }
+      - { type: field_parse, fields: [discounted_price, actual_price], parser: strip_rupee_symbol_and_commas }
+      - { type: field_parse, field: rating,           parser: cast_float }
+
+  SRC-006:
+    file_path: "Dataset/Customer_Relation_Management/sales.json"
+    format: json
+    record_id_field: sales_record_id
+    stream: true   # 3.5MB
+    pre_processing:
+      - { type: field_parse, fields: [discounted_price, actual_price], parser: strip_rupee_symbol_and_commas }
+      - { type: field_parse, field: discount_percentage, parser: strip_percent_suffix }
+
+  SRC-007:
+    file_path: "Dataset/Customer_Relation_Management/Customer Support/customer_support_chats.json"
+    format: json
+    record_id_field: chat_id
+    stream: true   # 3.8MB
+
+  SRC-008:
+    file_path: "Dataset/Customer_Relation_Management/Product Sentiment/product_sentiment.json"
+    format: json
+    record_id_field: null
+    surrogate_key_recipe: "sha256(product_id + customer_id)"
+    pre_processing:
+      - { type: dedup_before_gliner, field: review_content, key: product_id }
+
+  SRC-009:
+    file_path: "Dataset/Enterprise_Mail_System/emails.json"
+    format: json
+    record_id_field: email_id
+
+  SRC-010:
+    file_path: "Dataset/Enterprise_Social_Platform/posts.json"
+    format: json
+    record_id_field: null
+    surrogate_key_recipe: "sha256(Title + emp_id + Post[:100])"
+    stream: true   # 1.6MB
+
+  SRC-011:
+    file_path: "Dataset/Human_Resource_Management/Employees/employees.json"
+    format: json
+    record_id_field: emp_id
+    stream: true   # 2.2MB
+    pre_processing:
+      - { type: field_parse, field: skills,  parser: comma_split }
+      - { type: field_parse, field: Salary,  parser: strip_numeric }
+
+  SRC-012:
+    file_path: "Dataset/Human_Resource_Management/Resume/resume_information.csv"
+    format: csv
+    record_id_field: resume_id
+    pre_processing:
+      - { type: identity_flag, field: emp_id, flag: linkage_confidence_low }
+
+  SRC-013:
+    file_path: "Dataset/Inazuma_overflow/overflow.json"
+    format: json
+    record_id_field: Id
+    pre_processing:
+      - { type: field_rename, from: Id, to: so_id }
+      - { type: field_parse,  field: Tags, parser: strip_angle_brackets_split }
+      - { type: html_strip,   field: Body, output_field: Body_text }
+
+  SRC-014:
+    file_path: "Dataset/IT_Service_Management/it_tickets.json"
+    format: json
+    record_id_field: id
+    stream: true   # 3.6MB
+    surrogate_key_recipe: "sha256(id + raised_by_emp_id)"
+    pre_processing:
+      - { type: surrogate_key_generation, recipe: "sha256(id + raised_by_emp_id)", output_field: ticket_id }
+      - { type: field_annotate, field: emp_id, annotation: "semantic_role=resolver" }
+
+  SRC-015:
+    file_path: "Dataset/Workspace/GitHub/GitHub.json"
+    format: json
+    record_id_field: null
+    stream: true   # 9.6MB
+    surrogate_key_recipe: "sha256(repo_name + path)"
+    pre_processing:
+      - { type: surrogate_key_generation, recipe: "sha256(repo_name + path)", output_field: code_file_id }
+      - { type: code_comment_extraction,  field: code, output_field: code_comments,
+          languages: [python, javascript, java, typescript, go, rust, cpp] }
+
+  SRC-016:
+    file_path_pattern: "Dataset/Customer_Relation_Management/Customer_orders/invoice_*.pdf"
+    format: pdf
+    record_id_field: null
+    surrogate_key_recipe: "customer_id from header regex: 'Invoice for Customer ID:\\s*(\\S+)'"
+    pre_processing:
+      - { type: pdf_header_regex, pattern: "Invoice for Customer ID:\\s*(\\S+)", output_field: customer_id }
+      - { type: pdf_table_extract, tool: "camelot or pdfplumber", pages: all }
+      - { type: field_parse, field: category, parser: semicolon_and_newline_split }
+
+  SRC-017:
+    file_path: "Dataset/Policy_Documents/"
+    format: pdf
+    record_id_field: null
+    surrogate_key_recipe: "slugify(url_decode(filename))"
+    pre_processing:
+      - { type: surrogate_key_generation, recipe: "slugify(url_decode(filename))", output_field: policy_id }
+      - { type: pdf_section_split, section_pattern: "^[0-9]+\\.\\s+[A-Z]" }
+      - { type: placeholder_filter, field: section_text,
+          pattern: "\\[Provide a detailed description[^\\]]*\\]",
+          action: replace_with_empty }

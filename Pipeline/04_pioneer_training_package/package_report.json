@@ -1,0 +1,73 @@
+{
+  "train_examples": 14,
+  "eval_examples": 70,
+  "hard_negatives": 10,
+  "regression_tests": 37,
+  "eval_domain_counts": {
+    "support_chat_extraction": 3,
+    "it_ticket_extraction": 6,
+    "communication_extraction": 12,
+    "resume_extraction": 2,
+    "policy_extraction": 4,
+    "forbidden_id_hallucination": 5,
+    "invalid_label_detection": 1,
+    "regression_suite": 37
+  },
+  "train_by_source": {
+    "SRC-003": 3,
+    "SRC-005": 3,
+    "SRC-008": 1,
+    "SRC-013": 5,
+    "SRC-015": 2
+  },
+  "train_by_field": {
+    "Body": 2,
+    "Title": 3,
+    "about_product": 3,
+    "issues.title": 2,
+    "review_content": 1,
+    "text": 3
+  },
+  "train_top_labels": [
+    [
+      "person",
+      45
+    ],
+    [
+      "product",
+      26
+    ],
+    [
+      "product feature",
+      12
+    ],
+    [
+      "date",
+      8
+    ],
+    [
+      "organization",
+      2
+    ],
+    [
+      "technology",
+      2
+    ],
+    [
+      "error code",
+      2
+    ],
+    [
+      "code symbol",
+      1
+    ],
+    [
+      "software",
+      1
+    ]
+  ],
+  "stage03_inputs": {
+    "mentions_accepted": 235,
+    "mentions_review": 52
+  }
+}

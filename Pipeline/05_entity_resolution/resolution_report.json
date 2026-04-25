@@ -1,0 +1,35 @@
+{
+  "nodes_total": 3625,
+  "edges_total": 26996,
+  "mentions_total": 235,
+  "mentions_resolved_to_canonical": 38,
+  "mentions_attribute": 72,
+  "mentions_unresolved": 125,
+  "node_type_counts": {
+    "Product": 1351,
+    "Employee": 1260,
+    "Client": 400,
+    "Vendor": 400,
+    "Customer": 89,
+    "UnresolvedProduct": 57,
+    "UnresolvedPerson": 38,
+    "UnresolvedOrganization": 30
+  },
+  "edge_type_counts": {
+    "PURCHASED_PRODUCT": 13496,
+    "SENT_EMAIL": 11928,
+    "REPORTS_TO": 1208,
+    "RAISED_TICKET": 163,
+    "ASSIGNED_TICKET": 163,
+    "MENTIONED_IN": 38
+  },
+  "resolved_by_label": {
+    "person": 36,
+    "product": 2
+  },
+  "unresolved_by_label": {
+    "product": 57,
+    "person": 38,
+    "organization": 30
+  }
+}

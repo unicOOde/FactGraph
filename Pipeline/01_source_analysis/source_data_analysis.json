@@ -1,0 +1,922 @@
+{
+  "pipeline_stage": "01_source_analysis",
+  "generated_at": "2026-04-25",
+  "generated_by": "Claude Sonnet 4.6 — senior data profiling agent",
+  "schema_version": "1.0",
+  "dataset_overview": {
+    "root_path": "C:/Code/FactoryMemoryData/Dataset",
+    "total_sources_profiled": 17,
+    "domains": [
+      "Business_and_Management",
+      "Collaboration_tools",
+      "Customer_Relation_Management",
+      "Customer_Relation_Management/Customer_Support",
+      "Customer_Relation_Management/Product_Sentiment",
+      "Customer_Relation_Management/Customer_orders",
+      "Enterprise_Mail_System",
+      "Enterprise_Social_Platform",
+      "Human_Resource_Management/Employees",
+      "Human_Resource_Management/Resume",
+      "IT_Service_Management",
+      "Inazuma_overflow",
+      "Workspace/GitHub",
+      "Policy_Documents"
+    ],
+    "universal_entity_key": {
+      "field": "emp_id",
+      "format": "emp_XXXX",
+      "present_in_sources": 12,
+      "anchor_source": "SRC-011",
+      "note": "employees.json is the authoritative entity table; all other emp_id fields are FKs"
+    },
+    "observations": [
+      "emp_id (emp_XXXX) is the cross-domain join key appearing in 12 of 17 sources",
+      "employees.json is the central entity anchor for the entire dataset",
+      "customer_id (5-char Northwind-derived code) links CRM domain files",
+      "product_id (Amazon ASIN format) links sales, sentiment, support, and invoice data",
+      "All date-of-joining values in employees.json sample are '03-01-2012' — synthetic data artifact",
+      "review_content in product_sentiment.json is identical per product across all reviewers — aggregate artifact",
+      "signature field in emails.json references a different person than the sender — data quality issue",
+      "emp_id mismatch in resume_information.csv: emp_id field does not match resume owner name in content field",
+      "customers.json contains one anomalous record with customer_id='ADDED'",
+      "Customer orders PDF paths in customers.json point to 'Financial System/Customer_orders/' — folder does not exist",
+      "vendor.json uses sequential CLNT-XXXX IDs — naming collision with clients.json UUID client_id namespace",
+      "GitHub.json issues.created_at is '2025-05-08' for all records — generation artifact",
+      "Policy PDFs contain unfilled template placeholders: '[Provide a detailed description...]'",
+      "Inazuma_overflow.json contains both native StackOverflow integer IDs and enterprise emp_id overlays — dual identity",
+      "IT ticket 'id' field is integer stored as string and is non-sequential",
+      "invoice_alfki.pdf lacks invoice number, date, total, tax, and payment terms",
+      "conversations.json and customer_support_chats.json store entire multi-turn transcripts as single text strings",
+      "posts.json has no post_id and no timestamp — deduplication and ordering impossible without external signals",
+      "Price fields use ₹-prefixed strings throughout CRM domain — require parsing before numeric operations"
+    ],
+    "global_join_opportunities": [
+      {
+        "join_id": "GJ-001",
+        "left_source": "SRC-001",
+        "left_field": "business_representative_employee",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-002",
+        "left_source": "SRC-002",
+        "left_field": "management_representative_employee",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-003",
+        "left_source": "SRC-003",
+        "left_field": "sender_emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-004",
+        "left_source": "SRC-003",
+        "left_field": "recipient_emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-005",
+        "left_source": "SRC-006",
+        "left_field": "customer_id",
+        "right_source": "SRC-004",
+        "right_field": "customer_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-006",
+        "left_source": "SRC-006",
+        "left_field": "product_id",
+        "right_source": "SRC-005",
+        "right_field": "product_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-007",
+        "left_source": "SRC-007",
+        "left_field": "product_id",
+        "right_source": "SRC-005",
+        "right_field": "product_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-008",
+        "left_source": "SRC-007",
+        "left_field": "customer_id",
+        "right_source": "SRC-004",
+        "right_field": "customer_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-009",
+        "left_source": "SRC-007",
+        "left_field": "emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-010",
+        "left_source": "SRC-008",
+        "left_field": "product_id",
+        "right_source": "SRC-005",
+        "right_field": "product_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-011",
+        "left_source": "SRC-009",
+        "left_field": "sender_emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-012",
+        "left_source": "SRC-009",
+        "left_field": "recipient_emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-013",
+        "left_source": "SRC-010",
+        "left_field": "emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-014",
+        "left_source": "SRC-012",
+        "left_field": "emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-015",
+        "left_source": "SRC-012",
+        "left_field": "raised_by_emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-016",
+        "left_source": "SRC-013",
+        "left_field": "employee_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-017",
+        "left_source": "SRC-014",
+        "left_field": "emp_id",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed"
+      },
+      {
+        "join_id": "GJ-018",
+        "left_source": "SRC-011",
+        "left_field": "reportees",
+        "right_source": "SRC-011",
+        "right_field": "emp_id",
+        "confidence": "high",
+        "evidence_level": "content_observed",
+        "note": "Self-join: org hierarchy"
+      },
+      {
+        "join_id": "GJ-019",
+        "left_source": "SRC-016",
+        "left_field": "customer_id_in_invoice",
+        "right_source": "SRC-004",
+        "right_field": "customer_id",
+        "confidence": "high",
+        "evidence_level": "content_observed",
+        "note": "invoice_alfki.pdf header states Customer ID: alfki"
+      }
+    ],
+    "global_data_quality_risks": [
+      {
+        "risk_id": "DQR-001",
+        "severity": "high",
+        "description": "DOJ field in employees.json is '03-01-2012' for all sampled records — synthetic artifact, unusable for tenure calculation"
+      },
+      {
+        "risk_id": "DQR-002",
+        "severity": "high",
+        "description": "review_content in product_sentiment.json is identical across all customers for the same product — not individual reviews"
+      },
+      {
+        "risk_id": "DQR-003",
+        "severity": "high",
+        "description": "emp_id in resume_information.csv does not match the resume owner in content field — identity linkage broken"
+      },
+      {
+        "risk_id": "DQR-004",
+        "severity": "medium",
+        "description": "signature field in emails.json references a different employee than the sender — cannot use signature as identity confirmation"
+      },
+      {
+        "risk_id": "DQR-005",
+        "severity": "medium",
+        "description": "customer_id='ADDED' in customers.json is anomalous — not a standard 5-char Northwind code"
+      },
+      {
+        "risk_id": "DQR-006",
+        "severity": "medium",
+        "description": "Document paths in customers.json reference non-existent 'Financial System/Customer_orders/' directory"
+      },
+      {
+        "risk_id": "DQR-007",
+        "severity": "medium",
+        "description": "vendors.json uses CLNT-XXXX IDs — naming collides with 'clients' domain, ambiguous cross-reference"
+      },
+      {
+        "risk_id": "DQR-008",
+        "severity": "low",
+        "description": "GitHub.json issues.created_at is '2025-05-08' for all records — generation artifact"
+      },
+      {
+        "risk_id": "DQR-009",
+        "severity": "low",
+        "description": "Policy PDFs contain unfilled template placeholders — document completeness uncertain"
+      },
+      {
+        "risk_id": "DQR-010",
+        "severity": "medium",
+        "description": "Price fields (discounted_price, actual_price) are ₹-prefixed strings with commas — require cleaning before numeric ops"
+      },
+      {
+        "risk_id": "DQR-011",
+        "severity": "medium",
+        "description": "posts.json has no post_id and no timestamp — deduplication and chronological ordering impossible"
+      },
+      {
+        "risk_id": "DQR-012",
+        "severity": "low",
+        "description": "invoice_alfki.pdf lacks invoice number, date, total, tax, and payment terms — incomplete financial document"
+      },
+      {
+        "risk_id": "DQR-013",
+        "severity": "low",
+        "description": "IT ticket id field is integer stored as string and non-sequential — not a reliable surrogate key"
+      }
+    ]
+  },
+  "file_analyses": [
+    {
+      "source_id": "SRC-001",
+      "file_path": "Dataset/Business_and_Management/clients.json",
+      "format": "json",
+      "estimated_size_bytes": null,
+      "lines_sampled": 199,
+      "estimated_total_records": 11,
+      "sample_coverage_note": "199 lines read; file may contain more records — schema appears consistent",
+      "parsing_complexity": "low",
+      "schema": {
+        "primary_key_candidate": "client_id",
+        "primary_key_format": "UUID v4",
+        "fields": [
+          {"name": "client_id", "type": "string", "format": "UUID", "nullable": false},
+          {"name": "client_name", "type": "string", "nullable": false},
+          {"name": "industry", "type": "string", "nullable": true},
+          {"name": "address", "type": "string", "nullable": true},
+          {"name": "city", "type": "string", "nullable": true},
+          {"name": "state", "type": "string", "nullable": true},
+          {"name": "country", "type": "string", "nullable": true},
+          {"name": "phone", "type": "string", "nullable": true},
+          {"name": "email", "type": "string", "nullable": true},
+          {"name": "website", "type": "string", "nullable": true},
+          {"name": "contract_start_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "contract_end_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "contract_value", "type": "number", "nullable": true},
+          {"name": "payment_terms", "type": "string", "nullable": true},
+          {"name": "status", "type": "string", "nullable": true},
+          {"name": "business_representative_employee", "type": "string", "format": "emp_XXXX", "nullable": true, "fk_target": "employees.json:emp_id"}
+        ]
+      },
+      "entity_candidates": ["Client"],
+      "relationship_candidates": [
+        {"type": "CLIENT_MANAGED_BY_EMPLOYEE", "via_field": "business_representative_employee", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-002",
+      "file_path": "Dataset/Business_and_Management/vendors.json",
+      "format": "json",
+      "estimated_size_bytes": null,
+      "lines_sampled": 200,
+      "estimated_total_records": 18,
+      "sample_coverage_note": "200 lines read; file may contain more records",
+      "parsing_complexity": "low",
+      "schema": {
+        "primary_key_candidate": "client_id",
+        "primary_key_format": "CLNT-XXXX sequential integer",
+        "fields": [
+          {"name": "client_id", "type": "string", "format": "CLNT-XXXX", "nullable": false, "note": "naming collision with clients.json — different namespace"},
+          {"name": "vendor_name", "type": "string", "nullable": false},
+          {"name": "industry", "type": "string", "nullable": true},
+          {"name": "address", "type": "string", "nullable": true},
+          {"name": "city", "type": "string", "nullable": true},
+          {"name": "country", "type": "string", "nullable": true},
+          {"name": "contract_value", "type": "number", "nullable": true},
+          {"name": "status", "type": "string", "nullable": true},
+          {"name": "management_representative_employee", "type": "string", "format": "emp_XXXX", "nullable": true, "fk_target": "employees.json:emp_id"}
+        ]
+      },
+      "entity_candidates": ["Vendor"],
+      "relationship_candidates": [
+        {"type": "VENDOR_MANAGED_BY_EMPLOYEE", "via_field": "management_representative_employee", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "client_id_namespace_collision", "severity": "medium", "detail": "CLNT-XXXX IDs in vendors.json risk confusion with client_id UUIDs in clients.json"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-003",
+      "file_path": "Dataset/Collaboration_tools/conversations.json",
+      "format": "json",
+      "estimated_size_bytes": 6291456,
+      "lines_sampled": 50,
+      "estimated_total_records": "unknown — 6MB total, ~7 records in 50 lines",
+      "sample_coverage_note": "50 lines sampled from 6MB file; schema consistent within sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "conversation_id",
+        "primary_key_format": "UUID v4",
+        "fields": [
+          {"name": "conversation_id", "type": "string", "format": "UUID", "nullable": false},
+          {"name": "sender_emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "recipient_emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "text", "type": "string", "note": "entire multi-turn conversation as single string", "nullable": false}
+        ]
+      },
+      "entity_candidates": ["Conversation", "Employee (via sender/recipient)"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_SENT_CONVERSATION", "via_field": "sender_emp_id", "target_source": "SRC-011"},
+        {"type": "EMPLOYEE_RECEIVED_CONVERSATION", "via_field": "recipient_emp_id", "target_source": "SRC-011"},
+        {"type": "EMPLOYEE_COMMUNICATED_WITH_EMPLOYEE", "via_fields": ["sender_emp_id", "recipient_emp_id"], "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "text_field_unstructured", "severity": "medium", "detail": "Full conversation stored as single string — NLP parsing required to extract turns, intents, topics"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-004",
+      "file_path": "Dataset/Customer_Relation_Management/customers.json",
+      "format": "json",
+      "estimated_size_bytes": null,
+      "lines_sampled": "full",
+      "estimated_total_records": 91,
+      "sample_coverage_note": "Fully read — 91 records confirmed",
+      "parsing_complexity": "low",
+      "schema": {
+        "primary_key_candidate": "customer_id",
+        "primary_key_format": "5-char uppercase Northwind-derived code",
+        "fields": [
+          {"name": "customer_id", "type": "string", "format": "5-char code", "nullable": false},
+          {"name": "customer_name", "type": "string", "note": "lowercase", "nullable": false},
+          {"name": "order_list_path", "type": "string", "note": "path to per-customer order JSON — references non-existent directory", "nullable": true},
+          {"name": "invoice_path", "type": "string", "note": "path to per-customer invoice PDF", "nullable": true},
+          {"name": "financial_summary_path", "type": "string", "note": "path to financial summary file", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["Customer"],
+      "relationship_candidates": [
+        {"type": "CUSTOMER_HAS_INVOICE", "via_field": "invoice_path", "target_source": "SRC-016"},
+        {"type": "CUSTOMER_HAS_ORDERS", "via_field": "order_list_path", "target_source": "external — path unresolvable"}
+      ],
+      "data_quality_flags": [
+        {"flag": "anomalous_customer_id", "severity": "medium", "detail": "One record has customer_id='ADDED' — not a valid 5-char Northwind code"},
+        {"flag": "broken_document_paths", "severity": "medium", "detail": "order_list_path, invoice_path, financial_summary_path reference 'Financial System/Customer_orders/' which does not exist on disk"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-005",
+      "file_path": "Dataset/Customer_Relation_Management/products.json",
+      "format": "json",
+      "estimated_size_bytes": 1572864,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~24 records in 200 lines of 1.5MB file",
+      "sample_coverage_note": "200 lines sampled; schema consistent within sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "product_id",
+        "primary_key_format": "Amazon ASIN (10-char alphanumeric)",
+        "fields": [
+          {"name": "product_id", "type": "string", "format": "ASIN", "nullable": false},
+          {"name": "product_name", "type": "string", "nullable": false},
+          {"name": "category", "type": "string", "note": "pipe-delimited hierarchical category string", "nullable": true},
+          {"name": "discounted_price", "type": "string", "note": "₹-prefixed string with commas", "nullable": true},
+          {"name": "actual_price", "type": "string", "note": "₹-prefixed string with commas", "nullable": true},
+          {"name": "rating", "type": "string", "note": "numeric rating stored as string", "nullable": true},
+          {"name": "about_product", "type": "string", "note": "pipe-delimited bullet point text", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["Product"],
+      "relationship_candidates": [],
+      "data_quality_flags": [
+        {"flag": "price_strings_require_parsing", "severity": "medium", "detail": "₹-prefixed comma-formatted strings must be cleaned before numeric operations"},
+        {"flag": "category_pipe_delimited", "severity": "low", "detail": "category field stores hierarchy as pipe-delimited string — requires splitting for graph edges"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-006",
+      "file_path": "Dataset/Customer_Relation_Management/sales.json",
+      "format": "json",
+      "estimated_size_bytes": 3670016,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~19 records in 200 lines of 3.5MB file",
+      "sample_coverage_note": "200 lines sampled; schema consistent within sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "sales_record_id",
+        "primary_key_format": "0-based integer",
+        "fields": [
+          {"name": "sales_record_id", "type": "integer", "nullable": false},
+          {"name": "product_id", "type": "string", "format": "ASIN", "nullable": false, "fk_target": "products.json:product_id"},
+          {"name": "customer_id", "type": "string", "format": "5-char code", "nullable": false, "fk_target": "customers.json:customer_id"},
+          {"name": "discounted_price", "type": "string", "note": "₹-prefixed string", "nullable": true},
+          {"name": "actual_price", "type": "string", "note": "₹-prefixed string", "nullable": true},
+          {"name": "discount_percentage", "type": "string", "note": "%-suffixed string", "nullable": true},
+          {"name": "Date_of_Purchase", "type": "string", "format": "ISO date", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["SalesRecord"],
+      "relationship_candidates": [
+        {"type": "CUSTOMER_PURCHASED_PRODUCT", "via_fields": ["customer_id", "product_id"], "target_sources": ["SRC-004", "SRC-005"]},
+        {"type": "SALE_INVOLVES_PRODUCT", "via_field": "product_id", "target_source": "SRC-005"},
+        {"type": "SALE_BY_CUSTOMER", "via_field": "customer_id", "target_source": "SRC-004"}
+      ],
+      "data_quality_flags": [
+        {"flag": "price_strings_require_parsing", "severity": "medium", "detail": "₹-prefixed and %-suffixed strings must be cleaned before numeric operations"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-007",
+      "file_path": "Dataset/Customer_Relation_Management/Customer Support/customer_support_chats.json",
+      "format": "json",
+      "estimated_size_bytes": 3932160,
+      "lines_sampled": 50,
+      "estimated_total_records": "unknown — 5 records in 50 lines of 3.8MB file",
+      "sample_coverage_note": "50 lines sampled; schema consistent within sample",
+      "parsing_complexity": "high",
+      "schema": {
+        "primary_key_candidate": "chat_id",
+        "primary_key_format": "UUID v4",
+        "fields": [
+          {"name": "chat_id", "type": "string", "format": "UUID", "nullable": false},
+          {"name": "product_id", "type": "string", "format": "ASIN", "nullable": false, "fk_target": "products.json:product_id"},
+          {"name": "product_name", "type": "string", "nullable": true},
+          {"name": "customer_id", "type": "string", "format": "5-char code", "nullable": false, "fk_target": "customers.json:customer_id"},
+          {"name": "customer_name", "type": "string", "nullable": true},
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "note": "support representative", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "interaction_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "text", "type": "string", "note": "full markdown chat transcript as single string", "nullable": false}
+        ]
+      },
+      "entity_candidates": ["SupportChat", "Customer", "Product", "Employee"],
+      "relationship_candidates": [
+        {"type": "CUSTOMER_HAD_SUPPORT_INTERACTION", "via_field": "customer_id", "target_source": "SRC-004"},
+        {"type": "SUPPORT_CHAT_ABOUT_PRODUCT", "via_field": "product_id", "target_source": "SRC-005"},
+        {"type": "EMPLOYEE_HANDLED_SUPPORT_CHAT", "via_field": "emp_id", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "text_field_unstructured_markdown", "severity": "medium", "detail": "Full multi-turn markdown transcript in single field — requires NLP parsing"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-008",
+      "file_path": "Dataset/Customer_Relation_Management/Product Sentiment/product_sentiment.json",
+      "format": "json",
+      "estimated_size_bytes": 524288,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~28 records in 200 lines",
+      "sample_coverage_note": "200 lines sampled; anomaly confirmed across sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "composite: product_id + customer_id",
+        "fields": [
+          {"name": "product_id", "type": "string", "format": "ASIN", "nullable": false, "fk_target": "products.json:product_id"},
+          {"name": "product_name", "type": "string", "nullable": true},
+          {"name": "customer_id", "type": "string", "format": "5-char code", "nullable": true, "fk_target": "customers.json:customer_id"},
+          {"name": "customer_name", "type": "string", "nullable": true},
+          {"name": "review_title", "type": "string", "nullable": true},
+          {"name": "review_content", "type": "string", "note": "identical across all customers for same product", "nullable": true},
+          {"name": "rating", "type": "string", "nullable": true},
+          {"name": "image_urls", "type": "array", "note": "embedded Amazon CDN URLs", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["ProductReview"],
+      "relationship_candidates": [
+        {"type": "CUSTOMER_REVIEWED_PRODUCT", "via_fields": ["customer_id", "product_id"], "target_sources": ["SRC-004", "SRC-005"]}
+      ],
+      "data_quality_flags": [
+        {"flag": "duplicate_review_content", "severity": "high", "detail": "review_content field is identical for all customers reviewing the same product — this is a per-product aggregate, not individual reviews"},
+        {"flag": "external_image_urls", "severity": "low", "detail": "Amazon CDN URLs embedded inline — may break if not mirrored"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-009",
+      "file_path": "Dataset/Enterprise_Mail_System/emails.json",
+      "format": "json",
+      "estimated_size_bytes": 524288,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~16 records in 200 lines",
+      "sample_coverage_note": "200 lines sampled; anomaly confirmed in sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "email_id",
+        "primary_key_format": "UUID v4",
+        "fields": [
+          {"name": "email_id", "type": "string", "format": "UUID", "nullable": false},
+          {"name": "thread_id", "type": "string", "format": "THR_YYYYMMDD_XXXXXX", "nullable": true},
+          {"name": "date", "type": "string", "format": "ISO datetime with IST timezone", "nullable": true},
+          {"name": "sender_name", "type": "string", "nullable": true},
+          {"name": "sender_email", "type": "string", "nullable": true},
+          {"name": "sender_emp_id", "type": "string", "format": "emp_XXXX", "nullable": true, "fk_target": "employees.json:emp_id"},
+          {"name": "recipient_name", "type": "string", "nullable": true},
+          {"name": "recipient_email", "type": "string", "nullable": true},
+          {"name": "recipient_emp_id", "type": "string", "format": "emp_XXXX", "nullable": true, "fk_target": "employees.json:emp_id"},
+          {"name": "subject", "type": "string", "nullable": true},
+          {"name": "body", "type": "string", "nullable": true},
+          {"name": "importance", "type": "string", "note": "low/normal/high", "nullable": true},
+          {"name": "signature", "type": "string", "note": "ANOMALY: references different employee than sender", "nullable": true},
+          {"name": "category", "type": "string", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["Email", "EmailThread"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_SENT_EMAIL", "via_field": "sender_emp_id", "target_source": "SRC-011"},
+        {"type": "EMPLOYEE_RECEIVED_EMAIL", "via_field": "recipient_emp_id", "target_source": "SRC-011"},
+        {"type": "EMAIL_BELONGS_TO_THREAD", "via_field": "thread_id", "target_source": "self"}
+      ],
+      "data_quality_flags": [
+        {"flag": "signature_identity_mismatch", "severity": "medium", "detail": "signature field contains a different employee's info than the sender — do not use signature as identity confirmation"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-010",
+      "file_path": "Dataset/Enterprise_Social_Platform/posts.json",
+      "format": "json",
+      "estimated_size_bytes": 1677722,
+      "lines_sampled": 50,
+      "estimated_total_records": "unknown — ~8 records in 50 lines of 1.6MB file",
+      "sample_coverage_note": "50 lines sampled; schema confirmed in sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "none — no post_id field present",
+        "fields": [
+          {"name": "Title", "type": "string", "nullable": true},
+          {"name": "Post", "type": "string", "note": "long-form text content", "nullable": false},
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "author", "type": "string", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["Post", "Employee (via emp_id)"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_AUTHORED_POST", "via_field": "emp_id", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "no_primary_key", "severity": "medium", "detail": "No post_id field — deduplication requires hashing Title+emp_id or Title+Post"},
+        {"flag": "no_timestamp", "severity": "medium", "detail": "No creation or modification date — chronological ordering impossible"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-011",
+      "file_path": "Dataset/Human_Resource_Management/Employees/employees.json",
+      "format": "json",
+      "estimated_size_bytes": 2306867,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — 7 records in 200 lines of 2.2MB file",
+      "sample_coverage_note": "200 lines sampled; full schema observed within sample",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "emp_id",
+        "primary_key_format": "emp_XXXX",
+        "fields": [
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "nullable": false},
+          {"name": "Name", "type": "string", "nullable": false},
+          {"name": "email", "type": "string", "nullable": true},
+          {"name": "category", "type": "string", "note": "job category", "nullable": true},
+          {"name": "Level", "type": "string", "note": "EN/HR prefix with level number", "nullable": true},
+          {"name": "Salary", "type": "string", "note": "numeric stored as string", "nullable": true},
+          {"name": "DOJ", "type": "string", "format": "DD-MM-YYYY", "note": "ALL RECORDS = '03-01-2012' in sample — synthetic artifact", "nullable": true},
+          {"name": "DOL", "type": "string", "note": "'Present' or departure date", "nullable": true},
+          {"name": "Age", "type": "integer", "nullable": true},
+          {"name": "Performance Rating", "type": "number", "nullable": true},
+          {"name": "Marital Status", "type": "string", "nullable": true},
+          {"name": "Gender", "type": "string", "nullable": true},
+          {"name": "is_valid", "type": "boolean", "nullable": true},
+          {"name": "skills", "type": "string", "note": "comma-separated skill list", "nullable": true},
+          {"name": "description", "type": "string", "nullable": true},
+          {"name": "Experience", "type": "string", "nullable": true},
+          {"name": "leave_balance", "type": "number", "nullable": true},
+          {"name": "leave_taken", "type": "number", "nullable": true},
+          {"name": "leave_type", "type": "string", "nullable": true},
+          {"name": "reportees", "type": "array", "items": "emp_XXXX string", "note": "direct reports", "nullable": true, "fk_target": "employees.json:emp_id (self-join)"},
+          {"name": "reports_to", "type": "string", "format": "emp_XXXX or null", "nullable": true, "fk_target": "employees.json:emp_id (self-join)"}
+        ]
+      },
+      "entity_candidates": ["Employee"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_REPORTS_TO_EMPLOYEE", "via_field": "reports_to", "target_source": "SRC-011 (self)"},
+        {"type": "EMPLOYEE_HAS_REPORTEE", "via_field": "reportees", "target_source": "SRC-011 (self)"}
+      ],
+      "data_quality_flags": [
+        {"flag": "doj_synthetic_constant", "severity": "high", "detail": "DOJ is '03-01-2012' for all sampled records — unusable for tenure or cohort analysis"},
+        {"flag": "salary_as_string", "severity": "low", "detail": "Salary stored as string — requires parsing before numeric operations"},
+        {"flag": "skills_comma_separated", "severity": "low", "detail": "skills field is comma-separated — requires splitting for graph edges or vector search"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-012",
+      "file_path": "Dataset/Human_Resource_Management/Resume/resume_information.csv",
+      "format": "csv",
+      "estimated_size_bytes": "~94708 tokens (very large)",
+      "lines_sampled": 20,
+      "estimated_total_records": "1 record observed (header + 1 data row in 20 lines)",
+      "sample_coverage_note": "Only 20 lines sampled; file is extremely large — single record may have very long content field",
+      "parsing_complexity": "high",
+      "schema": {
+        "primary_key_candidate": "resume_id",
+        "fields": [
+          {"name": "resume_id", "type": "string", "nullable": false},
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id", "note": "ANOMALY: does not match resume owner name in content field"},
+          {"name": "category", "type": "string", "nullable": true},
+          {"name": "name", "type": "string", "nullable": true},
+          {"name": "content", "type": "string", "note": "markdown wrapping embedded JSON — full resume text", "nullable": true},
+          {"name": "email", "type": "string", "nullable": true},
+          {"name": "created_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "file_path", "type": "string", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["Resume"],
+      "relationship_candidates": [
+        {"type": "RESUME_BELONGS_TO_EMPLOYEE", "via_field": "emp_id", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "emp_id_name_mismatch", "severity": "high", "detail": "emp_id in the CSV row does not match the resume owner name in the content field — identity linkage broken"},
+        {"flag": "content_embedded_json_in_markdown", "severity": "medium", "detail": "content field contains markdown wrapping embedded JSON — two-stage parsing required"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-013",
+      "file_path": "Dataset/Inazuma_overflow/overflow.json",
+      "format": "json",
+      "estimated_size_bytes": 524288,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~8 records in 200 lines",
+      "sample_coverage_note": "200 lines sampled; schema confirmed",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "Id",
+        "primary_key_format": "StackOverflow integer ID",
+        "fields": [
+          {"name": "Id", "type": "integer", "note": "StackOverflow native integer ID", "nullable": false},
+          {"name": "PostTypeId", "type": "integer", "note": "1=question, 2=answer", "nullable": false},
+          {"name": "ParentId", "type": "integer", "note": "for answers: points to question Id", "nullable": true},
+          {"name": "AcceptedAnswerId", "type": "integer", "note": "for questions: points to accepted answer Id", "nullable": true},
+          {"name": "Score", "type": "integer", "nullable": true},
+          {"name": "ViewCount", "type": "integer", "nullable": true},
+          {"name": "Body", "type": "string", "note": "HTML content", "nullable": true},
+          {"name": "Title", "type": "string", "nullable": true},
+          {"name": "Tags", "type": "string", "note": "pipe or angle-bracket delimited tag list", "nullable": true},
+          {"name": "OwnerUserId", "type": "integer", "note": "SO integer user ID — NOT emp_id", "nullable": true},
+          {"name": "LastEditorUserId", "type": "integer", "nullable": true},
+          {"name": "CreationDate", "type": "string", "format": "ISO datetime", "nullable": true},
+          {"name": "LastActivityDate", "type": "string", "format": "ISO datetime", "nullable": true},
+          {"name": "employee_id", "type": "string", "format": "emp_XXXX", "note": "enterprise overlay field", "nullable": true, "fk_target": "employees.json:emp_id"},
+          {"name": "employee_Name", "type": "string", "note": "enterprise overlay field", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["StackOverflowPost", "Employee (via employee_id overlay)"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_AUTHORED_SO_POST", "via_field": "employee_id", "target_source": "SRC-011"},
+        {"type": "ANSWER_ANSWERS_QUESTION", "via_field": "ParentId", "target_source": "SRC-013 (self)"}
+      ],
+      "data_quality_flags": [
+        {"flag": "dual_identity_system", "severity": "medium", "detail": "OwnerUserId is SO integer, employee_id is emp_XXXX — two identity systems coexist, mapping not confirmed"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-014",
+      "file_path": "Dataset/IT_Service_Management/it_tickets.json",
+      "format": "json",
+      "estimated_size_bytes": 3774874,
+      "lines_sampled": 200,
+      "estimated_total_records": "unknown — ~19 records in 200 lines of 3.6MB file",
+      "sample_coverage_note": "200 lines sampled; schema confirmed",
+      "parsing_complexity": "medium",
+      "schema": {
+        "primary_key_candidate": "id",
+        "primary_key_format": "integer stored as string, non-sequential",
+        "fields": [
+          {"name": "id", "type": "string", "note": "integer value stored as string, non-sequential", "nullable": false},
+          {"name": "priority", "type": "string", "note": "low/medium/high", "nullable": true},
+          {"name": "raised_by_emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "assigned_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "note": "resolver/assignee emp_id — naming ambiguous vs raised_by_emp_id", "nullable": true, "fk_target": "employees.json:emp_id"},
+          {"name": "Issue", "type": "string", "note": "long prose description", "nullable": true},
+          {"name": "Resolution", "type": "string", "note": "long prose description", "nullable": true}
+        ]
+      },
+      "entity_candidates": ["ITTicket"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_RAISED_TICKET", "via_field": "raised_by_emp_id", "target_source": "SRC-011"},
+        {"type": "EMPLOYEE_RESOLVED_TICKET", "via_field": "emp_id", "target_source": "SRC-011"}
+      ],
+      "data_quality_flags": [
+        {"flag": "id_non_sequential_string", "severity": "low", "detail": "id field is a non-sequential integer stored as string — not a reliable surrogate key"},
+        {"flag": "emp_id_naming_ambiguity", "severity": "medium", "detail": "Both 'raised_by_emp_id' and 'emp_id' (resolver) are present — 'emp_id' label is ambiguous"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-015",
+      "file_path": "Dataset/Workspace/GitHub/GitHub.json",
+      "format": "json",
+      "estimated_size_bytes": 10066330,
+      "lines_sampled": 50,
+      "estimated_total_records": "unknown — 2 records in 50 lines of 9.6MB file",
+      "sample_coverage_note": "50 lines sampled; schema confirmed for 2 records",
+      "parsing_complexity": "high",
+      "schema": {
+        "primary_key_candidate": "composite: repo_name + path",
+        "fields": [
+          {"name": "repo_name", "type": "string", "nullable": false},
+          {"name": "path", "type": "string", "note": "file path within repo", "nullable": false},
+          {"name": "copies", "type": "integer", "nullable": true},
+          {"name": "size", "type": "integer", "nullable": true},
+          {"name": "code", "type": "string", "note": "full source code content", "nullable": true},
+          {"name": "license", "type": "string", "nullable": true},
+          {"name": "hash", "type": "string", "note": "MD5 hash", "nullable": true},
+          {"name": "emp_id", "type": "string", "format": "emp_XXXX", "nullable": false, "fk_target": "employees.json:emp_id"},
+          {"name": "creation_date", "type": "string", "format": "ISO date", "nullable": true},
+          {"name": "language", "type": "string", "nullable": true},
+          {"name": "issues", "type": "object", "note": "single nested issue object (not array)", "nullable": true,
+            "nested_fields": [
+              {"name": "id", "type": "string", "format": "UUID"},
+              {"name": "title", "type": "string"},
+              {"name": "description", "type": "string"},
+              {"name": "status", "type": "string"},
+              {"name": "created_at", "type": "string", "note": "ALL = '2025-05-08' — generation artifact"}
+            ]
+          }
+        ]
+      },
+      "entity_candidates": ["CodeFile", "GitHubIssue", "Employee (via emp_id)"],
+      "relationship_candidates": [
+        {"type": "EMPLOYEE_AUTHORED_CODE_FILE", "via_field": "emp_id", "target_source": "SRC-011"},
+        {"type": "CODE_FILE_HAS_ISSUE", "via_field": "issues", "target_source": "self"}
+      ],
+      "data_quality_flags": [
+        {"flag": "issues_single_object_not_array", "severity": "medium", "detail": "issues field is a single nested object, not an array — schema cannot represent multiple issues per file"},
+        {"flag": "issues_created_at_constant", "severity": "low", "detail": "issues.created_at is '2025-05-08' for all records — generation artifact"},
+        {"flag": "code_field_very_large", "severity": "low", "detail": "code field contains full source — will dominate storage and context in downstream stages"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-016",
+      "file_path": "Dataset/Customer_Relation_Management/Customer_orders/invoice_alfki.pdf",
+      "format": "pdf",
+      "estimated_size_bytes": 31846,
+      "pages_total": 3,
+      "pages_sampled": 3,
+      "sample_coverage_note": "Fully read — all 3 pages",
+      "parsing_complexity": "medium",
+      "document_classification": "tabular_invoice",
+      "content_summary": {
+        "header": "Invoice for Customer ID: alfki",
+        "customer_id": "alfki",
+        "customer_name": "Alfreds Futterkiste",
+        "table_columns": ["Product ID (ASIN)", "Product Name", "Discounted Price (numeric)", "Actual Price", "Category (semicolon+newline delimited)"],
+        "missing_fields": ["invoice_number", "invoice_date", "total_amount", "tax", "payment_terms", "currency_symbol"]
+      },
+      "entity_candidates": ["Invoice", "InvoiceLineItem"],
+      "relationship_candidates": [
+        {"type": "INVOICE_FOR_CUSTOMER", "via_field": "customer_id in header", "target_source": "SRC-004"},
+        {"type": "INVOICE_LINE_CONTAINS_PRODUCT", "via_field": "Product ID (ASIN)", "target_source": "SRC-005"}
+      ],
+      "data_quality_flags": [
+        {"flag": "incomplete_invoice_structure", "severity": "medium", "detail": "Invoice lacks number, date, total, tax, and payment terms — partial financial document"},
+        {"flag": "price_numeric_no_currency", "severity": "low", "detail": "Prices in PDF are numeric without ₹ symbol — inconsistent with JSON sources using ₹-prefixed strings"},
+        {"flag": "only_one_invoice_present", "severity": "medium", "detail": "customers.json references invoice paths for 91 customers, but only invoice_alfki.pdf is confirmed on disk"}
+      ],
+      "evidence_level": "content_observed"
+    },
+    {
+      "source_id": "SRC-017",
+      "file_path": "Dataset/Policy_Documents/",
+      "format": "pdf",
+      "files": [
+        {
+          "filename": "Inazuma.co%20Employee%20Handbook.pdf",
+          "pages": 2,
+          "document_type": "narrative_policy",
+          "sections_observed": ["Introduction", "Company Overview", "Mission/Vision/Values", "Employment Information"],
+          "anomalies": ["unfilled template placeholders: '[Provide a detailed description...]'", "INAZUMA watermark present"]
+        },
+        {
+          "filename": "Inazuma.co%20Information%20Security%20Policy.pdf",
+          "pages": 2,
+          "document_type": "narrative_policy",
+          "sections_observed": ["Introduction", "Purpose & Objectives", "Scope", "Definitions (2-column table)"]
+        },
+        {
+          "filename": "Inazuma.co%20Data%20Protection%20Policy.pdf",
+          "pages": 2,
+          "document_type": "narrative_policy",
+          "sections_observed": ["Introduction", "Purpose & Objectives", "Scope", "Definitions"],
+          "regulatory_references": ["Digital Personal Data Protection Act 2023 (DPDP Act, India)"]
+        }
+      ],
+      "sample_coverage_note": "All 3 PDFs fully read (2 pages each)",
+      "parsing_complexity": "low",
+      "entity_candidates": ["Policy", "PolicySection"],
+      "relationship_candidates": [
+        {"type": "POLICY_GOVERNS_DOMAIN", "via_field": "document_type/title", "target_source": "inferred"}
+      ],
+      "data_quality_flags": [
+        {"flag": "template_placeholders", "severity": "medium", "detail": "Employee Handbook contains unfilled placeholders — document is incomplete"},
+        {"flag": "no_cross_references_to_structured_data", "severity": "low", "detail": "Policy PDFs do not reference emp_id or any structured field — cannot be linked to other sources programmatically"}
+      ],
+      "evidence_level": "content_observed"
+    }
+  ],
+  "recommended_next_step_inputs": {
+    "entity_extraction_priority": [
+      {"source_id": "SRC-011", "reason": "Primary employee entity table — anchor for all emp_id joins"},
+      {"source_id": "SRC-004", "reason": "Primary customer entity table — anchor for all customer_id joins"},
+      {"source_id": "SRC-005", "reason": "Primary product entity table — anchor for all product_id joins"},
+      {"source_id": "SRC-001", "reason": "Client entities with direct emp_id FK"},
+      {"source_id": "SRC-002", "reason": "Vendor entities with direct emp_id FK"}
+    ],
+    "relationship_extraction_priority": [
+      {"source_id": "SRC-006", "reason": "Sales records — CUSTOMER x PRODUCT purchase relationships"},
+      {"source_id": "SRC-007", "reason": "Support chats — CUSTOMER x PRODUCT x EMPLOYEE support relationships"},
+      {"source_id": "SRC-014", "reason": "IT tickets — EMPLOYEE raised/resolved relationships"},
+      {"source_id": "SRC-009", "reason": "Emails — EMPLOYEE x EMPLOYEE communication graph"},
+      {"source_id": "SRC-003", "reason": "Conversations — EMPLOYEE x EMPLOYEE communication graph"}
+    ],
+    "document_parsing_required": [
+      {"source_id": "SRC-012", "reason": "CSV content field contains markdown-wrapped JSON — two-stage parse needed"},
+      {"source_id": "SRC-015", "reason": "code field contains raw source — language-specific parsing for symbol extraction"},
+      {"source_id": "SRC-016", "reason": "PDF invoice — table extraction for line items"},
+      {"source_id": "SRC-017", "reason": "Policy PDFs — section/clause extraction for knowledge graph"}
+    ],
+    "special_handling_required": [
+      {"source_id": "SRC-008", "flag": "duplicate_review_content", "action": "De-duplicate before treating as individual sentiment signals"},
+      {"source_id": "SRC-012", "flag": "emp_id_name_mismatch", "action": "Manual verification of emp_id to resume owner mapping before entity linking"},
+      {"source_id": "SRC-011", "flag": "doj_synthetic_constant", "action": "Exclude DOJ from any temporal analysis"},
+      {"source_id": "SRC-010", "flag": "no_primary_key", "action": "Generate surrogate key from hash(Title + emp_id + Post[:100])"},
+      {"source_id": "SRC-013", "flag": "dual_identity_system", "action": "Map OwnerUserId to employee_id before entity resolution"}
+    ]
+  }
+}

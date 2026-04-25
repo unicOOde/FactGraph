@@ -1,0 +1,617 @@
+# =============================================================================
+# relationship_contract.yaml
+# Per-relationship-type extraction rules, confidence requirements, and
+# graph write instructions.
+# Stage: 02_extraction_contracts
+# Derived from: ontology.yaml + global_join_opportunities in source_analysis
+# Generated: 2026-04-25
+#
+# EXTRACTION METHOD VOCABULARY
+#   structured_fk   — relationship derived directly from a FK field value;
+#                     no GLiNER involved
+#   structured_self — self-join on the same entity table
+#   structured_derived — relationship computed by grouping structured fields
+#   gliner_coref    — both endpoints extracted via GLiNER; lower confidence
+#   pdf_parse       — relationship extracted from parsed PDF content
+#
+# CONFIDENCE TIERS
+#   certain   — both endpoints are canonical IDs from anchor tables
+#   high      — one endpoint is a canonical ID; other is a verified FK
+#   medium    — one or both endpoints are GLiNER extractions with resolution
+#   low       — identity linkage known to be broken or unverified (DQR flags)
+#
+# ON CONFLICT: if the same relationship exists in multiple sources with
+#   differing attributes, write all provenance records and flag for
+#   conflict_detection stage.
+# =============================================================================
+
+relationship_contract_version: "1.0"
+ontology_version: "1.0"
+
+relationships:
+
+  # --------------------------------------------------------------------------
+  # ORG HIERARCHY
+  # --------------------------------------------------------------------------
+
+  REPORTS_TO:
+    description: "An employee directly reports to another employee."
+    subject_entity: Employee
+    object_entity: Employee
+    extraction_method: structured_self
+    source_ids: [SRC-011]
+    join_ref: GJ-018
+    subject_field: "employees.json:emp_id"
+    object_field: "employees.json:reports_to"
+    confidence_tier: certain
+    cardinality: "N:1"
+    self_join: true
+    inverse_relationship: HAS_REPORTEE
+    validation:
+      - rule: "reports_to must match emp_XXXX regex or be null"
+        on_fail: drop_edge
+      - rule: "subject and object emp_id must not be equal (no self-loops)"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: REPORTS_TO
+      properties: []
+
+  HAS_REPORTEE:
+    description: "An employee has another employee as a direct report."
+    subject_entity: Employee
+    object_entity: Employee
+    extraction_method: structured_self
+    source_ids: [SRC-011]
+    join_ref: GJ-018
+    subject_field: "employees.json:emp_id"
+    object_field: "employees.json:reportees[]"
+    confidence_tier: certain
+    cardinality: "1:N"
+    self_join: true
+    inverse_relationship: REPORTS_TO
+    consistency_check: "HAS_REPORTEE edges must be consistent with REPORTS_TO edges"
+    validation:
+      - rule: "each element in reportees array must match emp_XXXX regex"
+        on_fail: drop_element
+      - rule: "cross-check: Employee A reportees[B] ↔ Employee B reports_to A"
+        on_fail: flag_inconsistency
+    graph_write:
+      edge_label: HAS_REPORTEE
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # CLIENT / VENDOR MANAGEMENT
+  # --------------------------------------------------------------------------
+
+  MANAGES_CLIENT:
+    description: "An employee is the business representative for a client."
+    subject_entity: Employee
+    object_entity: Client
+    extraction_method: structured_fk
+    source_ids: [SRC-001]
+    join_ref: GJ-001
+    subject_field: "clients.json:business_representative_employee"
+    object_field: "clients.json:client_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "business_representative_employee must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "emp_id must exist in employees.json"
+        on_fail: flag_dangling_fk
+    graph_write:
+      edge_label: MANAGES_CLIENT
+      properties: []
+
+  MANAGES_VENDOR:
+    description: "An employee is the management representative for a vendor."
+    subject_entity: Employee
+    object_entity: Vendor
+    extraction_method: structured_fk
+    source_ids: [SRC-002]
+    join_ref: GJ-002
+    subject_field: "vendors.json:management_representative_employee"
+    object_field: "vendors.json:client_id"    # canonical: vendor_id after rename
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "management_representative_employee must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "emp_id must exist in employees.json"
+        on_fail: flag_dangling_fk
+    graph_write:
+      edge_label: MANAGES_VENDOR
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # EMAIL COMMUNICATION
+  # --------------------------------------------------------------------------
+
+  SENT_EMAIL:
+    description: "An employee sent an email."
+    subject_entity: Employee
+    object_entity: Email
+    extraction_method: structured_fk
+    source_ids: [SRC-009]
+    join_ref: GJ-011
+    subject_field: "emails.json:sender_emp_id"
+    object_field: "emails.json:email_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    excluded_field_warning: "Do NOT derive sender identity from emails.json:signature — DQR-004"
+    validation:
+      - rule: "sender_emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "signature field MUST NOT be used to derive sender identity"
+        on_fail: raise_error
+    graph_write:
+      edge_label: SENT_EMAIL
+      properties:
+        - source_field: date
+          property_name: sent_at
+
+  RECEIVED_EMAIL:
+    description: "An employee received an email."
+    subject_entity: Employee
+    object_entity: Email
+    extraction_method: structured_fk
+    source_ids: [SRC-009]
+    join_ref: GJ-012
+    subject_field: "emails.json:recipient_emp_id"
+    object_field: "emails.json:email_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "recipient_emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: RECEIVED_EMAIL
+      properties:
+        - source_field: date
+          property_name: received_at
+
+  EMAIL_IN_THREAD:
+    description: "An email belongs to a thread."
+    subject_entity: Email
+    object_entity: EmailThread
+    extraction_method: structured_derived
+    source_ids: [SRC-009]
+    derivation: "group Email records by thread_id; create EmailThread node per unique thread_id"
+    confidence_tier: certain
+    cardinality: "N:1"
+    validation:
+      - rule: "thread_id must match THR_YYYYMMDD_XXXXXX pattern"
+        pattern: "^THR_[0-9]{8}_[A-Z0-9]+$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: EMAIL_IN_THREAD
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # CONVERSATION COMMUNICATION
+  # --------------------------------------------------------------------------
+
+  SENT_CONVERSATION:
+    description: "An employee initiated a conversation."
+    subject_entity: Employee
+    object_entity: Conversation
+    extraction_method: structured_fk
+    source_ids: [SRC-003]
+    join_ref: GJ-003
+    subject_field: "conversations.json:sender_emp_id"
+    object_field: "conversations.json:conversation_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "sender_emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: SENT_CONVERSATION
+      properties:
+        - source_field: date
+          property_name: sent_at
+
+  RECEIVED_CONVERSATION:
+    description: "An employee was the recipient of a conversation."
+    subject_entity: Employee
+    object_entity: Conversation
+    extraction_method: structured_fk
+    source_ids: [SRC-003]
+    join_ref: GJ-004
+    subject_field: "conversations.json:recipient_emp_id"
+    object_field: "conversations.json:conversation_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "recipient_emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: RECEIVED_CONVERSATION
+      properties:
+        - source_field: date
+          property_name: received_at
+
+  # --------------------------------------------------------------------------
+  # SOCIAL PLATFORM
+  # --------------------------------------------------------------------------
+
+  AUTHORED_POST:
+    description: "An employee authored a social platform post."
+    subject_entity: Employee
+    object_entity: Post
+    extraction_method: structured_fk
+    source_ids: [SRC-010]
+    join_ref: GJ-013
+    subject_field: "posts.json:emp_id"
+    object_field: "posts.json:post_id"    # surrogate key
+    confidence_tier: high
+    cardinality: "1:N"
+    pk_note: "Post.post_id is a sha256 surrogate — must be generated before this edge is written"
+    validation:
+      - rule: "emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "post_id surrogate must be pre-computed (sha256(Title+emp_id+Post[:100]))"
+        on_fail: raise_error
+    graph_write:
+      edge_label: AUTHORED_POST
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # CRM — SALES
+  # --------------------------------------------------------------------------
+
+  PURCHASED_PRODUCT:
+    description: "A customer purchased a product (via a SalesRecord)."
+    subject_entity: Customer
+    object_entity: Product
+    via_entity: SalesRecord
+    extraction_method: structured_fk
+    source_ids: [SRC-006]
+    join_refs: [GJ-005, GJ-006]
+    subject_field: "sales.json:customer_id"
+    object_field: "sales.json:product_id"
+    confidence_tier: high
+    cardinality: "M:N"
+    validation:
+      - rule: "customer_id must match ^[A-Z]{5}$ (Northwind code)"
+        on_fail: drop_edge
+      - rule: "customer_id must NOT be 'ADDED'"
+        on_fail: drop_edge
+        reason: "DQR-005"
+      - rule: "product_id must match ASIN regex ^[A-Z0-9]{10}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: PURCHASED_PRODUCT
+      via_node: SalesRecord
+      properties:
+        - source_field: Date_of_Purchase
+          property_name: purchased_at
+        - source_field: discounted_price_parsed
+          property_name: price_paid
+        - source_field: discount_percentage_parsed
+          property_name: discount_pct
+
+  # --------------------------------------------------------------------------
+  # CRM — SUPPORT
+  # --------------------------------------------------------------------------
+
+  HAD_SUPPORT_CHAT:
+    description: "A customer had a support chat session."
+    subject_entity: Customer
+    object_entity: SupportChat
+    extraction_method: structured_fk
+    source_ids: [SRC-007]
+    join_ref: GJ-008
+    subject_field: "customer_support_chats.json:customer_id"
+    object_field: "customer_support_chats.json:chat_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "customer_id must match ^[A-Z]{5}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: HAD_SUPPORT_CHAT
+      properties:
+        - source_field: interaction_date
+          property_name: chat_date
+
+  HANDLED_SUPPORT_CHAT:
+    description: "An employee (support rep) handled a support chat session."
+    subject_entity: Employee
+    object_entity: SupportChat
+    extraction_method: structured_fk
+    source_ids: [SRC-007]
+    join_ref: GJ-009
+    subject_field: "customer_support_chats.json:emp_id"
+    object_field: "customer_support_chats.json:chat_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: HANDLED_SUPPORT_CHAT
+      properties: []
+
+  SUPPORT_CHAT_ABOUT_PRODUCT:
+    description: "A support chat session concerned a specific product."
+    subject_entity: SupportChat
+    object_entity: Product
+    extraction_method: structured_fk
+    source_ids: [SRC-007]
+    join_ref: GJ-007
+    subject_field: "customer_support_chats.json:chat_id"
+    object_field: "customer_support_chats.json:product_id"
+    confidence_tier: high
+    cardinality: "N:1"
+    validation:
+      - rule: "product_id must match ASIN regex ^[A-Z0-9]{10}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: SUPPORT_CHAT_ABOUT_PRODUCT
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # CRM — SENTIMENT
+  # --------------------------------------------------------------------------
+
+  REVIEWED_PRODUCT:
+    description: "A customer is associated with a product review."
+    subject_entity: Customer
+    object_entity: Product
+    via_entity: ProductReview
+    extraction_method: structured_fk
+    source_ids: [SRC-008]
+    join_refs: [GJ-010]
+    subject_field: "product_sentiment.json:customer_id"
+    object_field: "product_sentiment.json:product_id"
+    confidence_tier: medium
+    cardinality: "M:N"
+    data_quality_warning: >
+      DQR-002 — review_content is identical per product_id across all customers.
+      This edge is structurally valid but does NOT represent individual customer opinions.
+      GLiNER-extracted sentiment attributes on ProductReview nodes are per-product,
+      not per-customer.
+    validation:
+      - rule: "customer_id must match ^[A-Z]{5}$ or be null (nullable field in source)"
+        on_fail: drop_edge_if_null
+      - rule: "product_id must match ASIN regex ^[A-Z0-9]{10}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: REVIEWED_PRODUCT
+      via_node: ProductReview
+      properties:
+        - source_field: rating
+          property_name: rating
+
+  # --------------------------------------------------------------------------
+  # IT SERVICE MANAGEMENT
+  # --------------------------------------------------------------------------
+
+  RAISED_TICKET:
+    description: "An employee submitted an IT service ticket."
+    subject_entity: Employee
+    object_entity: ITTicket
+    extraction_method: structured_fk
+    source_ids: [SRC-014]
+    join_ref: GJ-015
+    subject_field: "it_tickets.json:raised_by_emp_id"
+    object_field: "it_tickets.json:ticket_id"    # surrogate
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "raised_by_emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "ticket_id surrogate must be pre-computed"
+        on_fail: raise_error
+    graph_write:
+      edge_label: RAISED_TICKET
+      properties:
+        - source_field: assigned_date
+          property_name: raised_at
+        - source_field: priority
+          property_name: priority
+
+  RESOLVED_TICKET:
+    description: "An employee resolved an IT service ticket."
+    subject_entity: Employee
+    object_entity: ITTicket
+    extraction_method: structured_fk
+    source_ids: [SRC-014]
+    join_ref: GJ-017
+    subject_field: "it_tickets.json:emp_id"     # semantic role = resolver
+    object_field: "it_tickets.json:ticket_id"
+    confidence_tier: high
+    cardinality: "1:N"
+    field_ambiguity_note: "DQR: source field emp_id = resolver; annotated semantic_role=resolver at ingest"
+    validation:
+      - rule: "emp_id (resolver) must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "resolver emp_id and raised_by_emp_id may be equal — valid (self-resolved)"
+        on_fail: allow
+    graph_write:
+      edge_label: RESOLVED_TICKET
+      properties: []
+
+  # --------------------------------------------------------------------------
+  # STACK OVERFLOW / KNOWLEDGE BASE
+  # --------------------------------------------------------------------------
+
+  AUTHORED_SO_POST:
+    description: "An employee authored a StackOverflow post (enterprise overlay)."
+    subject_entity: Employee
+    object_entity: StackOverflowPost
+    extraction_method: structured_fk
+    source_ids: [SRC-013]
+    join_ref: GJ-016
+    subject_field: "overflow.json:employee_id"
+    object_field: "overflow.json:Id"            # so_id
+    confidence_tier: high
+    cardinality: "1:N"
+    dual_identity_warning: >
+      Use employee_id (emp_XXXX) for this edge, NOT OwnerUserId (SO integer).
+      OwnerUserId and employee_id coexist but mapping is unconfirmed — store
+      OwnerUserId as a property, do not use it as a graph FK.
+    validation:
+      - rule: "employee_id must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "OwnerUserId must NOT be used as FK to Employee"
+        on_fail: raise_error
+    graph_write:
+      edge_label: AUTHORED_SO_POST
+      properties:
+        - source_field: OwnerUserId
+          property_name: so_owner_user_id
+          note: "Stored as attribute only — not used as FK"
+
+  ANSWER_TO_QUESTION:
+    description: "A StackOverflow answer post responds to a question post."
+    subject_entity: StackOverflowPost
+    object_entity: StackOverflowPost
+    extraction_method: structured_self
+    source_ids: [SRC-013]
+    subject_field: "overflow.json:Id (where PostTypeId=2)"
+    object_field: "overflow.json:ParentId"
+    confidence_tier: certain
+    cardinality: "N:1"
+    self_join: true
+    filter: "PostTypeId == 2"
+    validation:
+      - rule: "ParentId must reference an existing so_id with PostTypeId=1"
+        on_fail: flag_dangling_fk
+    graph_write:
+      edge_label: ANSWER_TO_QUESTION
+      properties:
+        - source_field: Score
+          property_name: score
+        - source_field: AcceptedAnswerId
+          property_name: is_accepted
+          transform: "subject.so_id == parent.AcceptedAnswerId"
+
+  # --------------------------------------------------------------------------
+  # GITHUB / CODE
+  # --------------------------------------------------------------------------
+
+  AUTHORED_CODE_FILE:
+    description: "An employee authored a source code file."
+    subject_entity: Employee
+    object_entity: CodeFile
+    extraction_method: structured_fk
+    source_ids: [SRC-015]
+    join_ref: GJ-017
+    subject_field: "GitHub.json:emp_id"
+    object_field: "GitHub.json:code_file_id"    # surrogate
+    confidence_tier: high
+    cardinality: "1:N"
+    validation:
+      - rule: "emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: AUTHORED_CODE_FILE
+      properties:
+        - source_field: creation_date
+          property_name: created_at
+        - source_field: language
+          property_name: language
+
+  CODE_FILE_HAS_ISSUE:
+    description: "A code file has a linked GitHub issue."
+    subject_entity: CodeFile
+    object_entity: GitHubIssue
+    extraction_method: structured_fk
+    source_ids: [SRC-015]
+    subject_field: "GitHub.json:code_file_id"
+    object_field: "GitHub.json:issues.id"
+    confidence_tier: high
+    cardinality: "1:1"
+    schema_limitation: "Source schema supports exactly one issues object per record — not an array"
+    excluded_properties:
+      - field: issues.created_at
+        reason: "DQR-008 — constant '2025-05-08' generation artifact"
+    validation:
+      - rule: "issues.id must be a valid UUID v4"
+        pattern: "^[0-9a-f-]{36}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: CODE_FILE_HAS_ISSUE
+      properties:
+        - source_field: issues.status
+          property_name: status
+
+  # --------------------------------------------------------------------------
+  # INVOICES
+  # --------------------------------------------------------------------------
+
+  INVOICE_FOR_CUSTOMER:
+    description: "An invoice was issued for a customer."
+    subject_entity: Invoice
+    object_entity: Customer
+    extraction_method: pdf_parse
+    source_ids: [SRC-016]
+    join_ref: GJ-019
+    subject_field: "invoice_*.pdf:customer_id (parsed from header)"
+    object_field: "customers.json:customer_id"
+    confidence_tier: high
+    cardinality: "N:1"
+    validation:
+      - rule: "customer_id extracted from header must match ^[A-Z]{5}$ or be 'ADDED'"
+        on_fail: flag_anomaly
+      - rule: "customer_id='ADDED' → quarantine Invoice node"
+        reason: "DQR-005"
+    graph_write:
+      edge_label: INVOICE_FOR_CUSTOMER
+      properties: []
+
+  INVOICE_LINE_CONTAINS_PRODUCT:
+    description: "An invoice line item references a product."
+    subject_entity: InvoiceLineItem
+    object_entity: Product
+    extraction_method: pdf_parse
+    source_ids: [SRC-016]
+    subject_field: "invoice_*.pdf:table:Product ID column"
+    object_field: "products.json:product_id"
+    confidence_tier: high
+    cardinality: "N:1"
+    validation:
+      - rule: "product_id from PDF must match ASIN regex ^[A-Z0-9]{10}$"
+        on_fail: drop_edge
+    graph_write:
+      edge_label: INVOICE_LINE_CONTAINS_PRODUCT
+      properties:
+        - source_field: discounted_price
+          property_name: line_price_discounted
+        - source_field: actual_price
+          property_name: line_price_actual
+
+  # --------------------------------------------------------------------------
+  # HR — RESUME
+  # --------------------------------------------------------------------------
+
+  HAS_RESUME:
+    description: "An employee has a resume document. LOW CONFIDENCE — identity unverified."
+    subject_entity: Employee
+    object_entity: Resume
+    extraction_method: structured_fk
+    source_ids: [SRC-012]
+    join_ref: GJ-014
+    subject_field: "resume_information.csv:emp_id"
+    object_field: "resume_information.csv:resume_id"
+    confidence_tier: low
+    cardinality: "1:N"
+    data_quality_warning: >
+      DQR-003 — emp_id in resume_information.csv does not match the resume
+      owner name in the content field. This edge is provisional.
+      Treat as linkage_confidence=low until manual verification confirms
+      or corrects the emp_id-to-resume mapping.
+    validation:
+      - rule: "emp_id must match emp_XXXX regex"
+        on_fail: drop_edge
+      - rule: "flag all edges from this relationship as linkage_confidence=low"
+        on_fail: raise_error
+    graph_write:
+      edge_label: HAS_RESUME
+      properties:
+        - static_property: linkage_confidence
+          value: low
+        - static_property: dqr_flag
+          value: DQR-003

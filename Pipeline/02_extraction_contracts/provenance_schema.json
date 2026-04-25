@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Pipeline/02_extraction_contracts/provenance_schema.json",
+  "title": "ExtractionMention",
+  "description": "Provenance record attached to every entity mention or relationship extracted by GLiNER or structured read. Every extracted item MUST carry one of these records. Structured reads produce lighter records (no char_offsets, no model_name); GLiNER extractions produce full records.",
+  "version": "1.0",
+  "type": "object",
+  "required": [
+    "mention_id",
+    "pipeline_stage",
+    "extraction_method",
+    "source_id",
+    "file_path",
+    "record_id",
+    "field",
+    "span_text",
+    "label",
+    "ontology_entity_type",
+    "confidence",
+    "provenance_created_at"
+  ],
+  "properties": {
+
+    "mention_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this provenance record. sha256(source_id + record_id + field + char_start + label) or UUID v4.",
+      "examples": ["3f4a1c9e-821b-4d6e-b7f2-0c5d8a9e1234"]
+    },
+
+    "pipeline_stage": {
+      "type": "string",
+      "const": "02_extraction",
+      "description": "Always '02_extraction' for records produced by this stage."
+    },
+
+    "extraction_method": {
+      "type": "string",
+      "enum": ["structured_read", "gliner", "pdf_table_parse", "pdf_text_parse", "pdf_section_split", "derived"],
+      "description": "How this mention was produced."
+    },
+
+    "source_id": {
+      "type": "string",
+      "pattern": "^SRC-[0-9]{3}$",
+      "description": "Source file identifier from 01_source_analysis (e.g. SRC-011).",
+      "examples": ["SRC-011", "SRC-007"]
+    },
+
+    "file_path": {
+      "type": "string",
+      "description": "Relative path from dataset root to the source file. For PDF invoices, includes filename.",
+      "examples": [
+        "Dataset/Human_Resource_Management/Employees/employees.json",
+        "Dataset/Customer_Relation_Management/Customer_orders/invoice_alfki.pdf"
+      ]
+    },
+
+    "record_id": {
+      "type": ["string", "integer", "null"],
+      "description": "The primary key value of the record this mention came from. For structured sources, this is the natural or surrogate PK. For PDF pages without record structure, use 'page:<N>'.",
+      "examples": ["emp_1042", "alfki", "3f4a1c9e-821b-4d6e", "page:2", null]
+    },
+
+    "record_id_field": {
+      "type": ["string", "null"],
+      "description": "The name of the field that holds the record_id (e.g. 'emp_id', 'chat_id'). Null for PDF page records.",
+      "examples": ["emp_id", "chat_id", "sales_record_id", null]
+    },
+
+    "field": {
+      "type": "string",
+      "description": "The source field name from which the mention was extracted. Use dot notation for nested fields (e.g. 'issues.description'). For PDF, use 'page_text' or 'table_cell:<col>'.",
+      "examples": ["body", "Issue", "content", "issues.description", "table_cell:Product Name"]
+    },
+
+    "chunk_index": {
+      "type": ["integer", "null"],
+      "description": "If the field was chunked before extraction, the 0-based index of the chunk this mention came from. Null if no chunking.",
+      "examples": [0, 3, null]
+    },
+
+    "chunk_strategy": {
+      "type": ["string", "null"],
+      "description": "The chunking strategy code applied before GLiNER, matching source_routing.yaml. Null if no chunking or extraction_method != gliner.",
+      "enum": ["SW512-50", "MH-SW512-50", "RS", "FB512", null]
+    },
+
+    "span_text": {
+      "type": "string",
+      "description": "The exact surface form of the mention as it appears in the source text. For structured_read, this is the field value.",
+      "examples": ["Priya Sharma", "NullPointerException", "₹2,499", "emp_1042"]
+    },
+
+    "char_start": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Character offset of the start of span_text within the field value (after any pre_parse step). Null for structured_read extractions.",
+      "examples": [42, 0, null]
+    },
+
+    "char_end": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Character offset of the end (exclusive) of span_text within the field value. Null for structured_read extractions.",
+      "examples": [54, 8, null]
+    },
+
+    "label": {
+      "type": "string",
+      "description": "The GLiNER label assigned to this mention, or the structured field semantic label for structured_read. Must be a label defined in gliner_label_packs.yaml.",
+      "examples": ["PERSON", "SOFTWARE", "SKILL", "PRODUCT", "ERROR_CODE", "emp_id"]
+    },
+
+    "label_pack": {
+      "type": ["string", "null"],
+      "description": "The label pack used for GLiNER extraction (from gliner_label_packs.yaml). Null for structured_read.",
+      "enum": ["core_enterprise", "crm_support", "technical_it", "hr_resume", "policy_doc", null]
+    },
+
+    "label_pack_version": {
+      "type": ["string", "null"],
+      "description": "Version string of the label pack at time of extraction (e.g. '1.0.0'). Required when label_pack is not null.",
+      "examples": ["1.0.0", null]
+    },
+
+    "model_name": {
+      "type": ["string", "null"],
+      "description": "The GLiNER model checkpoint used (e.g. 'urchade/gliner_medium-v2.1'). Required when extraction_method == 'gliner'. Null otherwise.",
+      "examples": ["urchade/gliner_medium-v2.1", "urchade/gliner_large-v2.1", null]
+    },
+
+    "model_version": {
+      "type": ["string", "null"],
+      "description": "Exact model version or git SHA if tracking model drift. Null if not tracked.",
+      "examples": ["v2.1", "abc1234", null]
+    },
+
+    "confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "GLiNER confidence score for the label assignment. For structured_read, set to 1.0. Mentions below the label pack's confidence_threshold must NOT be written to the graph.",
+      "examples": [0.92, 0.67, 1.0]
+    },
+
+    "ontology_entity_type": {
+      "type": ["string", "null"],
+      "description": "The canonical entity type from ontology.yaml that this mention maps to (post-resolution). Null if the mention is an attribute (not a node).",
+      "examples": ["Employee", "Product", "ITTicket", null]
+    },
+
+    "resolved_entity_id": {
+      "type": ["string", "integer", "null"],
+      "description": "The canonical entity node ID after resolution (e.g. emp_1042, ALFKI). Null if unresolved at extraction time — populated by the resolution stage.",
+      "examples": ["emp_1042", "B09XYZ12AB", "ALFKI", null]
+    },
+
+    "resolution_status": {
+      "type": ["string", "null"],
+      "enum": ["resolved", "unresolved", "ambiguous", "quarantined", "provisional", null],
+      "description": "Status of resolution from mention to canonical node. 'provisional' = linked but flagged by a DQR rule (e.g. DQR-003 resume linkage)."
+    },
+
+    "dqr_flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^DQR-[0-9]{3}$"
+      },
+      "description": "List of data quality risk IDs from 01_source_analysis that apply to this mention. Empty array if no flags.",
+      "examples": [["DQR-003"], ["DQR-001"], []]
+    },
+
+    "extraction_action": {
+      "type": ["string", "null"],
+      "enum": ["link", "create", "attribute", "discard", "quarantine", null],
+      "description": "The action taken on this mention as defined in gliner_label_packs.yaml. 'attribute' means stored as a property, not a node. 'discard' means dropped (e.g. PLACEHOLDER label)."
+    },
+
+    "attribute_target_field": {
+      "type": ["string", "null"],
+      "description": "If extraction_action == 'attribute', the property name on the target entity where this value is stored. Null otherwise.",
+      "examples": ["sentiment", "price_paid", "section_completeness"]
+    },
+
+    "pre_parse_applied": {
+      "type": ["string", "null"],
+      "description": "Pre-parse step applied to the field before GLiNER (from source_routing.yaml). Null if none.",
+      "enum": ["strip_html", "pipe_split_bullets", "extract_json_from_markdown", "strip_template_placeholders", "markdown_header_split", null]
+    },
+
+    "provenance_created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 datetime when this provenance record was created by the extraction pipeline.",
+      "examples": ["2026-04-25T14:30:00Z"]
+    },
+
+    "pipeline_run_id": {
+      "type": ["string", "null"],
+      "description": "Optional run identifier for batch traceability. Allows replaying or comparing extraction runs.",
+      "examples": ["run_20260425_001", null]
+    }
+  },
+
+  "allOf": [
+    {
+      "if": {
+        "properties": { "extraction_method": { "const": "gliner" } }
+      },
+      "then": {
+        "required": ["char_start", "char_end", "label_pack", "label_pack_version", "model_name"],
+        "properties": {
+          "char_start": { "type": "integer" },
+          "char_end": { "type": "integer" },
+          "label_pack": { "type": "string" },
+          "label_pack_version": { "type": "string" },
+          "model_name": { "type": "string" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "extraction_method": { "const": "structured_read" } }
+      },
+      "then": {
+        "properties": {
+          "confidence": { "const": 1.0 },
+          "model_name": { "const": null },
+          "label_pack": { "const": null }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "label": { "const": "PLACEHOLDER" } }
+      },
+      "then": {
+        "properties": {
+          "extraction_action": { "const": "discard" },
+          "resolved_entity_id": { "const": null }
+        }
+      }
+    }
+  ],
+
+  "examples": [
+    {
+      "mention_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "pipeline_stage": "02_extraction",
+      "extraction_method": "gliner",
+      "source_id": "SRC-009",
+      "file_path": "Dataset/Enterprise_Mail_System/emails.json",
+      "record_id": "3f4a1c9e-821b-4d6e-b7f2-0c5d8a9e1234",
+      "record_id_field": "email_id",
+      "field": "body",
+      "chunk_index": 1,
+      "chunk_strategy": "SW512-50",
+      "span_text": "Priya Sharma",
+      "char_start": 204,
+      "char_end": 216,
+      "label": "PERSON",
+      "label_pack": "core_enterprise",
+      "label_pack_version": "1.0.0",
+      "model_name": "urchade/gliner_medium-v2.1",
+      "model_version": "v2.1",
+      "confidence": 0.87,
+      "ontology_entity_type": "Employee",
+      "resolved_entity_id": "emp_1042",
+      "resolution_status": "resolved",
+      "dqr_flags": [],
+      "extraction_action": "link",
+      "attribute_target_field": null,
+      "pre_parse_applied": null,
+      "provenance_created_at": "2026-04-25T14:30:00Z",
+      "pipeline_run_id": "run_20260425_001"
+    },
+    {
+      "mention_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "pipeline_stage": "02_extraction",
+      "extraction_method": "structured_read",
+      "source_id": "SRC-011",
+      "file_path": "Dataset/Human_Resource_Management/Employees/employees.json",
+      "record_id": "emp_1042",
+      "record_id_field": "emp_id",
+      "field": "emp_id",
+      "chunk_index": null,
+      "chunk_strategy": null,
+      "span_text": "emp_1042",
+      "char_start": null,
+      "char_end": null,
+      "label": "emp_id",
+      "label_pack": null,
+      "label_pack_version": null,
+      "model_name": null,
+      "model_version": null,
+      "confidence": 1.0,
+      "ontology_entity_type": "Employee",
+      "resolved_entity_id": "emp_1042",
+      "resolution_status": "resolved",
+      "dqr_flags": [],
+      "extraction_action": "create",
+      "attribute_target_field": null,
+      "pre_parse_applied": null,
+      "provenance_created_at": "2026-04-25T14:30:00Z",
+      "pipeline_run_id": "run_20260425_001"
+    },
+    {
+      "mention_id": "c3d4e5f6-a7b8-9012-cdef-012345678902",
+      "pipeline_stage": "02_extraction",
+      "extraction_method": "gliner",
+      "source_id": "SRC-012",
+      "file_path": "Dataset/Human_Resource_Management/Resume/resume_information.csv",
+      "record_id": "resume_001",
+      "record_id_field": "resume_id",
+      "field": "content",
+      "chunk_index": 0,
+      "chunk_strategy": "RS",
+      "span_text": "TensorFlow",
+      "char_start": 512,
+      "char_end": 522,
+      "label": "TECHNOLOGY",
+      "label_pack": "hr_resume",
+      "label_pack_version": "1.0.0",
+      "model_name": "urchade/gliner_medium-v2.1",
+      "model_version": "v2.1",
+      "confidence": 0.93,
+      "ontology_entity_type": null,
+      "resolved_entity_id": null,
+      "resolution_status": "unresolved",
+      "dqr_flags": ["DQR-003"],
+      "extraction_action": "create",
+      "attribute_target_field": null,
+      "pre_parse_applied": "extract_json_from_markdown",
+      "provenance_created_at": "2026-04-25T14:30:00Z",
+      "pipeline_run_id": "run_20260425_001"
+    }
+  ]
+}

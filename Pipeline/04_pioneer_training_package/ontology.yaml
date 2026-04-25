@@ -1,0 +1,718 @@
+# =============================================================================
+# ontology.yaml
+# Inazuma.co Knowledge Graph — Canonical Entity & Relationship Schema
+# Stage: 02_extraction_contracts
+# Derived from: Pipeline/01_source_analysis/source_data_analysis.json
+# Generated: 2026-04-25
+# =============================================================================
+
+version: "1.0"
+schema_authority: "Pipeline/02_extraction_contracts/ontology.yaml"
+
+# ---------------------------------------------------------------------------
+# EXTRACTION METHOD VOCABULARY
+#   structured_read   — read directly from structured field; no GLiNER
+#   gliner            — apply GLiNER NER on this text field
+#   pdf_table_parse   — extract via table-detection on PDF pages
+#   pdf_text_parse    — extract via full-text parsing of PDF
+#   pdf_section_split — split PDF into labelled sections, then extract
+#   derived           — computed/grouped from other entities (no source row)
+#   mixed             — some fields structured_read, some gliner
+# ---------------------------------------------------------------------------
+
+entity_types:
+
+  # ---- ANCHOR ENTITIES (canonical IDs; never use GLiNER on ID fields) ----
+
+  Employee:
+    description: >
+      An Inazuma.co employee. Primary anchor entity for the entire dataset.
+      All emp_id foreign keys across 12 sources resolve to this entity.
+    anchor_source: SRC-011
+    anchor_file: "Dataset/Human_Resource_Management/Employees/employees.json"
+    canonical_id_field: emp_id
+    canonical_id_format: "emp_XXXX"
+    canonical_id_regex: "^emp_[0-9]{4}$"
+    extraction_method: structured_read
+    attributes:
+      emp_id:       { type: string,  pk: true,  gliner_eligible: false }
+      Name:         { type: string,  gliner_eligible: false }
+      email:        { type: string,  gliner_eligible: false }
+      category:     { type: string,  gliner_eligible: false }
+      Level:        { type: string,  gliner_eligible: false,  note: "EN/HR prefix + level number" }
+      Salary:       { type: string,  gliner_eligible: false,  parsing: "strip_numeric" }
+      Age:          { type: integer, gliner_eligible: false }
+      Gender:       { type: string,  gliner_eligible: false }
+      Marital_Status: { type: string, gliner_eligible: false }
+      is_valid:     { type: boolean, gliner_eligible: false }
+      skills:       { type: string,  gliner_eligible: false,  parsing: "comma_split" }
+      Experience:   { type: string,  gliner_eligible: false }
+      Performance_Rating: { type: number, gliner_eligible: false }
+      leave_balance: { type: number, gliner_eligible: false }
+      leave_taken:  { type: number, gliner_eligible: false }
+      leave_type:   { type: string,  gliner_eligible: false }
+      DOL:          { type: string,  gliner_eligible: false,  note: "'Present' or ISO date" }
+      reports_to:   { type: string,  gliner_eligible: false,  fk: "Employee.emp_id" }
+      reportees:    { type: array,   gliner_eligible: false,  item_fk: "Employee.emp_id" }
+      description:
+        type: string
+        gliner_eligible: true
+        label_pack: hr_resume
+        note: "Prose bio — only field warranting GLiNER in this entity"
+    excluded_attributes:
+      DOJ:
+        reason: "DQR-001 — synthetic constant '03-01-2012' across all sampled records; unusable for tenure or cohort analysis"
+        action: drop_from_graph
+
+  Customer:
+    description: "External customer. Northwind-derived 5-char codes."
+    anchor_source: SRC-004
+    anchor_file: "Dataset/Customer_Relation_Management/customers.json"
+    canonical_id_field: customer_id
+    canonical_id_format: "5-char uppercase Northwind code"
+    canonical_id_regex: "^[A-Z]{5}$"
+    extraction_method: structured_read
+    attributes:
+      customer_id:   { type: string, pk: true, gliner_eligible: false }
+      customer_name: { type: string, gliner_eligible: false, note: "stored lowercase in source" }
+    exclusion_rules:
+      - field: customer_id
+        value: "ADDED"
+        reason: "DQR-005 — not a valid Northwind code; anomalous generation artifact"
+        action: quarantine_with_flag
+
+  Product:
+    description: "A product. Amazon ASIN identifiers."
+    anchor_source: SRC-005
+    anchor_file: "Dataset/Customer_Relation_Management/products.json"
+    canonical_id_field: product_id
+    canonical_id_format: "Amazon ASIN — 10-char alphanumeric"
+    canonical_id_regex: "^[A-Z0-9]{10}$"
+    extraction_method: mixed
+    attributes:
+      product_id:        { type: string, pk: true,  gliner_eligible: false }
+      product_name:      { type: string, gliner_eligible: false }
+      category:          { type: string, gliner_eligible: false, parsing: "pipe_split_hierarchy" }
+      discounted_price:  { type: string, gliner_eligible: false, parsing: "strip_rupee_symbol_and_commas" }
+      actual_price:      { type: string, gliner_eligible: false, parsing: "strip_rupee_symbol_and_commas" }
+      rating:            { type: string, gliner_eligible: false, parsing: "cast_float" }
+      about_product:
+        type: string
+        gliner_eligible: true
+        label_pack: crm_support
+        parsing: pipe_split_bullets
+        note: "Pipe-delimited bullets; split before passing to GLiNER"
+
+  # ---- BUSINESS ENTITIES ----
+
+  Client:
+    description: "External business client with a contract."
+    anchor_source: SRC-001
+    anchor_file: "Dataset/Business_and_Management/clients.json"
+    canonical_id_field: client_id
+    canonical_id_format: "UUID v4"
+    canonical_id_regex: "^[0-9a-f-]{36}$"
+    extraction_method: structured_read
+    attributes:
+      client_id:     { type: string, pk: true,  gliner_eligible: false }
+      client_name:   { type: string, gliner_eligible: false }
+      industry:      { type: string, gliner_eligible: false }
+      address:       { type: string, gliner_eligible: false }
+      city:          { type: string, gliner_eligible: false }
+      state:         { type: string, gliner_eligible: false }
+      country:       { type: string, gliner_eligible: false }
+      phone:         { type: string, gliner_eligible: false }
+      email:         { type: string, gliner_eligible: false }
+      website:       { type: string, gliner_eligible: false }
+      contract_start_date: { type: string, gliner_eligible: false }
+      contract_end_date:   { type: string, gliner_eligible: false }
+      contract_value:      { type: number, gliner_eligible: false }
+      payment_terms:       { type: string, gliner_eligible: false }
+      status:              { type: string, gliner_eligible: false }
+      business_representative_employee:
+        type: string
+        gliner_eligible: false
+        fk: "Employee.emp_id"
+
+  Vendor:
+    description: "External vendor with a management contract."
+    anchor_source: SRC-002
+    anchor_file: "Dataset/Business_and_Management/vendors.json"
+    canonical_id_field: vendor_id
+    canonical_id_format: "CLNT-XXXX (source field name is client_id — renamed to avoid collision)"
+    canonical_id_regex: "^CLNT-[0-9]+$"
+    extraction_method: structured_read
+    namespace_warning: "DQR-007 — source field is named client_id; canonical name vendor_id used to prevent collision with Client.client_id"
+    attributes:
+      vendor_id:     { type: string, pk: true,  gliner_eligible: false, source_field: client_id }
+      vendor_name:   { type: string, gliner_eligible: false, source_field: vendor_name }
+      industry:      { type: string, gliner_eligible: false }
+      address:       { type: string, gliner_eligible: false }
+      city:          { type: string, gliner_eligible: false }
+      country:       { type: string, gliner_eligible: false }
+      contract_value:{ type: number, gliner_eligible: false }
+      status:        { type: string, gliner_eligible: false }
+      management_representative_employee:
+        type: string
+        gliner_eligible: false
+        fk: "Employee.emp_id"
+
+  # ---- COMMUNICATION ENTITIES ----
+
+  Email:
+    description: "A single email message."
+    anchor_source: SRC-009
+    anchor_file: "Dataset/Enterprise_Mail_System/emails.json"
+    canonical_id_field: email_id
+    canonical_id_format: "UUID v4"
+    extraction_method: mixed
+    attributes:
+      email_id:           { type: string, pk: true, gliner_eligible: false }
+      thread_id:          { type: string, gliner_eligible: false, fk: "EmailThread.thread_id" }
+      date:               { type: string, gliner_eligible: false }
+      sender_name:        { type: string, gliner_eligible: false }
+      sender_email:       { type: string, gliner_eligible: false }
+      sender_emp_id:      { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      recipient_name:     { type: string, gliner_eligible: false }
+      recipient_email:    { type: string, gliner_eligible: false }
+      recipient_emp_id:   { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      importance:         { type: string, gliner_eligible: false }
+      category:           { type: string, gliner_eligible: false }
+      subject:
+        type: string
+        gliner_eligible: true
+        label_pack: core_enterprise
+      body:
+        type: string
+        gliner_eligible: true
+        label_pack: core_enterprise
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+    excluded_attributes:
+      signature:
+        reason: "DQR-004 — references a different employee than sender; must not be used for identity extraction"
+        action: drop_from_graph
+
+  EmailThread:
+    description: "A thread grouping multiple Email records."
+    anchor_source: SRC-009
+    canonical_id_field: thread_id
+    canonical_id_format: "THR_YYYYMMDD_XXXXXX"
+    canonical_id_regex: "^THR_[0-9]{8}_[A-Z0-9]+$"
+    extraction_method: derived
+    derivation: "group emails.json records by thread_id"
+
+  Conversation:
+    description: "A full multi-turn internal messaging conversation stored as a single text blob."
+    anchor_source: SRC-003
+    anchor_file: "Dataset/Collaboration_tools/conversations.json"
+    canonical_id_field: conversation_id
+    canonical_id_format: "UUID v4"
+    extraction_method: mixed
+    attributes:
+      conversation_id:  { type: string, pk: true, gliner_eligible: false }
+      sender_emp_id:    { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      recipient_emp_id: { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      date:             { type: string, gliner_eligible: false }
+      text:
+        type: string
+        gliner_eligible: true
+        label_pack: core_enterprise
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+        note: "Entire multi-turn conversation in one field"
+
+  Post:
+    description: "An enterprise social platform post. No natural PK; surrogate key required."
+    anchor_source: SRC-010
+    anchor_file: "Dataset/Enterprise_Social_Platform/posts.json"
+    canonical_id_field: post_id
+    canonical_id_format: "surrogate — sha256 hex"
+    surrogate_key_recipe: "sha256(Title + emp_id + Post[:100])"
+    extraction_method: mixed
+    pk_warning: "DQR-011 — no post_id and no timestamp in source; surrogate key must be generated before extraction"
+    attributes:
+      emp_id:   { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      author:   { type: string, gliner_eligible: false }
+      Title:
+        type: string
+        gliner_eligible: true
+        label_pack: core_enterprise
+      Post:
+        type: string
+        gliner_eligible: true
+        label_pack: core_enterprise
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+
+  # ---- TRANSACTION / INTERACTION ENTITIES ----
+
+  SalesRecord:
+    description: "A single sales transaction linking Customer to Product."
+    anchor_source: SRC-006
+    anchor_file: "Dataset/Customer_Relation_Management/sales.json"
+    canonical_id_field: sales_record_id
+    canonical_id_format: "0-based integer"
+    extraction_method: structured_read
+    attributes:
+      sales_record_id:    { type: integer, pk: true,  gliner_eligible: false }
+      product_id:         { type: string,  gliner_eligible: false, fk: "Product.product_id" }
+      customer_id:        { type: string,  gliner_eligible: false, fk: "Customer.customer_id" }
+      discounted_price:   { type: string,  gliner_eligible: false, parsing: "strip_rupee_symbol_and_commas" }
+      actual_price:       { type: string,  gliner_eligible: false, parsing: "strip_rupee_symbol_and_commas" }
+      discount_percentage:{ type: string,  gliner_eligible: false, parsing: "strip_percent_suffix" }
+      Date_of_Purchase:   { type: string,  gliner_eligible: false }
+
+  SupportChat:
+    description: "A customer support chat session with a full markdown transcript."
+    anchor_source: SRC-007
+    anchor_file: "Dataset/Customer_Relation_Management/Customer Support/customer_support_chats.json"
+    canonical_id_field: chat_id
+    canonical_id_format: "UUID v4"
+    extraction_method: mixed
+    attributes:
+      chat_id:          { type: string, pk: true, gliner_eligible: false }
+      product_id:       { type: string, gliner_eligible: false, fk: "Product.product_id" }
+      product_name:     { type: string, gliner_eligible: false }
+      customer_id:      { type: string, gliner_eligible: false, fk: "Customer.customer_id" }
+      customer_name:    { type: string, gliner_eligible: false }
+      emp_id:           { type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      interaction_date: { type: string, gliner_eligible: false }
+      text:
+        type: string
+        gliner_eligible: true
+        label_pack: crm_support
+        chunking_required: true
+        chunk_strategy: "markdown_header_split_then_512_tokens_50_overlap"
+
+  ProductReview:
+    description: >
+      A product sentiment record. CRITICAL: review_content is identical across all
+      customers for the same product_id — treat as product-level aggregate, not
+      per-customer review. Run GLiNER once per unique product_id, not per row.
+    anchor_source: SRC-008
+    anchor_file: "Dataset/Customer_Relation_Management/Product Sentiment/product_sentiment.json"
+    canonical_id_field: review_id
+    canonical_id_format: "surrogate — sha256 hex"
+    surrogate_key_recipe: "sha256(product_id + customer_id)"
+    extraction_method: mixed
+    deduplication_required: true
+    dedup_field: product_id
+    dedup_note: "DQR-002 — run GLiNER on review_content once per unique product_id only"
+    attributes:
+      product_id:    { type: string, pk_component: true, gliner_eligible: false, fk: "Product.product_id" }
+      customer_id:   { type: string, pk_component: true, gliner_eligible: false, fk: "Customer.customer_id" }
+      product_name:  { type: string, gliner_eligible: false }
+      customer_name: { type: string, gliner_eligible: false }
+      rating:        { type: string, gliner_eligible: false }
+      image_urls:    { type: array,  gliner_eligible: false, note: "Amazon CDN URLs — do not resolve externally" }
+      review_title:
+        type: string
+        gliner_eligible: true
+        label_pack: crm_support
+        dedup_before_gliner: true
+      review_content:
+        type: string
+        gliner_eligible: true
+        label_pack: crm_support
+        dedup_before_gliner: true
+
+  # ---- HR / KNOWLEDGE ENTITIES ----
+
+  Resume:
+    description: "An employee resume. emp_id linkage is unreliable — requires manual verification."
+    anchor_source: SRC-012
+    anchor_file: "Dataset/Human_Resource_Management/Resume/resume_information.csv"
+    canonical_id_field: resume_id
+    extraction_method: mixed
+    identity_warning: "DQR-003 — emp_id in CSV row does not match resume owner name in content field; linkage_confidence=low until manual review"
+    attributes:
+      resume_id:    { type: string, pk: true,  gliner_eligible: false }
+      emp_id:       { type: string, gliner_eligible: false, fk: "Employee.emp_id", linkage_confidence: low }
+      category:     { type: string, gliner_eligible: false }
+      name:         { type: string, gliner_eligible: false }
+      email:        { type: string, gliner_eligible: false }
+      created_date: { type: string, gliner_eligible: false }
+      file_path:    { type: string, gliner_eligible: false }
+      content:
+        type: string
+        gliner_eligible: true
+        label_pack: hr_resume
+        pre_parse: extract_json_from_markdown
+        chunking_required: true
+        chunk_strategy: "resume_section_boundary_split"
+
+  ITTicket:
+    description: "An IT service management ticket. 'emp_id' field = resolver (ambiguous name)."
+    anchor_source: SRC-014
+    anchor_file: "Dataset/IT_Service_Management/it_tickets.json"
+    canonical_id_field: ticket_id
+    canonical_id_format: "surrogate — sha256 hex"
+    surrogate_key_recipe: "sha256(id + raised_by_emp_id)"
+    extraction_method: mixed
+    pk_warning: "DQR-013 — source id field is a non-sequential integer-as-string; surrogate key used"
+    attributes:
+      id:              { type: string, gliner_eligible: false, note: "source PK — unreliable, stored for traceability" }
+      priority:        { type: string, gliner_eligible: false }
+      raised_by_emp_id:{ type: string, gliner_eligible: false, fk: "Employee.emp_id" }
+      assigned_date:   { type: string, gliner_eligible: false }
+      emp_id:          { type: string, gliner_eligible: false, fk: "Employee.emp_id", semantic_role: resolver,
+                         note: "DQR: field named emp_id but semantics = resolver/assignee" }
+      Issue:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+      Resolution:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+
+  # ---- TECHNICAL / KNOWLEDGE ENTITIES ----
+
+  StackOverflowPost:
+    description: >
+      A StackOverflow-origin Q&A post annotated with enterprise employee_id overlay.
+      Two identity systems coexist: OwnerUserId (SO integer) and employee_id (emp_XXXX).
+      Maintain both until the SO-to-employee mapping is confirmed.
+    anchor_source: SRC-013
+    anchor_file: "Dataset/Inazuma_overflow/overflow.json"
+    canonical_id_field: so_id
+    canonical_id_format: "StackOverflow integer Id"
+    extraction_method: mixed
+    dual_identity_note: "OwnerUserId ≠ employee_id; do not equate without confirmed mapping"
+    attributes:
+      so_id:              { type: integer, pk: true, gliner_eligible: false, source_field: Id }
+      PostTypeId:         { type: integer, gliner_eligible: false, enum: [1, 2] }
+      ParentId:           { type: integer, gliner_eligible: false, fk: "StackOverflowPost.so_id" }
+      AcceptedAnswerId:   { type: integer, gliner_eligible: false, fk: "StackOverflowPost.so_id" }
+      Score:              { type: integer, gliner_eligible: false }
+      ViewCount:          { type: integer, gliner_eligible: false }
+      Tags:               { type: string,  gliner_eligible: false, parsing: "strip_angle_brackets_split" }
+      OwnerUserId:        { type: integer, gliner_eligible: false, note: "SO integer — NOT emp_id" }
+      LastEditorUserId:   { type: integer, gliner_eligible: false }
+      CreationDate:       { type: string,  gliner_eligible: false }
+      LastActivityDate:   { type: string,  gliner_eligible: false }
+      employee_id:        { type: string,  gliner_eligible: false, fk: "Employee.emp_id" }
+      employee_Name:      { type: string,  gliner_eligible: false }
+      Title:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+      Body:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+        pre_parse: strip_html
+        chunking_required: true
+        chunk_strategy: "sentence_window_512_tokens_50_overlap"
+
+  CodeFile:
+    description: "A source code file from the GitHub dataset."
+    anchor_source: SRC-015
+    anchor_file: "Dataset/Workspace/GitHub/GitHub.json"
+    canonical_id_field: code_file_id
+    canonical_id_format: "surrogate — sha256 hex"
+    surrogate_key_recipe: "sha256(repo_name + path)"
+    extraction_method: mixed
+    attributes:
+      repo_name:      { type: string, gliner_eligible: false }
+      path:           { type: string, gliner_eligible: false }
+      copies:         { type: integer, gliner_eligible: false }
+      size:           { type: integer, gliner_eligible: false }
+      license:        { type: string,  gliner_eligible: false }
+      hash:           { type: string,  gliner_eligible: false }
+      emp_id:         { type: string,  gliner_eligible: false, fk: "Employee.emp_id" }
+      creation_date:  { type: string,  gliner_eligible: false }
+      language:       { type: string,  gliner_eligible: false }
+      code:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+        chunking_required: true
+        chunk_strategy: "function_boundary_split_fallback_512_tokens"
+        gliner_scope: "symbol_names_library_refs_todo_fixme_comments_only"
+
+  GitHubIssue:
+    description: "A GitHub issue nested within a CodeFile record (one issue per file in source schema)."
+    anchor_source: SRC-015
+    canonical_id_field: issue_id
+    canonical_id_format: "UUID v4 (from issues.id)"
+    extraction_method: mixed
+    nesting_note: "Extracted from CodeFile.issues object — not a top-level array"
+    attributes:
+      issue_id:   { type: string, pk: true, gliner_eligible: false, source_field: "issues.id" }
+      status:     { type: string, gliner_eligible: false }
+      title:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+      description:
+        type: string
+        gliner_eligible: true
+        label_pack: technical_it
+    excluded_attributes:
+      created_at:
+        reason: "DQR-008 — constant '2025-05-08' generation artifact across all records"
+        action: drop_from_graph
+
+  # ---- DOCUMENT ENTITIES ----
+
+  Invoice:
+    description: "A per-customer PDF invoice. One file per customer_id in Customer_orders/."
+    anchor_source: SRC-016
+    anchor_file_pattern: "Dataset/Customer_Relation_Management/Customer_orders/invoice_*.pdf"
+    canonical_id_field: invoice_id
+    canonical_id_format: "surrogate — customer_id extracted from header"
+    surrogate_key_recipe: "customer_id parsed from 'Invoice for Customer ID: <X>' header"
+    extraction_method: pdf_table_parse
+    correction_note: "DQR-006 REVISED — Customer_orders/ directory confirmed present with ~91 PDFs"
+    attributes:
+      customer_id:    { type: string, gliner_eligible: false, fk: "Customer.customer_id",
+                        extraction: "header_regex: '^Invoice for Customer ID:\\s*(\\S+)'" }
+      customer_name:  { type: string, gliner_eligible: false }
+    incomplete_invoice_note: "DQR-012 — no invoice number, date, total, tax, or payment terms in observed PDF"
+
+  InvoiceLineItem:
+    description: "A line item row within an Invoice PDF."
+    anchor_source: SRC-016
+    extraction_method: pdf_table_parse
+    parent_entity: Invoice
+    attributes:
+      product_id:        { type: string, gliner_eligible: false, fk: "Product.product_id" }
+      product_name:      { type: string, gliner_eligible: false }
+      discounted_price:  { type: number, gliner_eligible: false }
+      actual_price:      { type: number, gliner_eligible: false }
+      category:          { type: string, gliner_eligible: false, parsing: "semicolon_and_newline_split" }
+
+  Policy:
+    description: "A company policy PDF document."
+    anchor_source: SRC-017
+    anchor_file_pattern: "Dataset/Policy_Documents/*.pdf"
+    canonical_id_field: policy_id
+    canonical_id_format: "surrogate — slugify(filename)"
+    surrogate_key_recipe: "slugify(url_decode(filename))"
+    extraction_method: pdf_text_parse
+    known_files:
+      - filename: "Inazuma.co%20Employee%20Handbook.pdf"
+        policy_id: "inazuma-employee-handbook"
+        anomaly: "DQR-009 — unfilled template placeholders present"
+      - filename: "Inazuma.co%20Information%20Security%20Policy.pdf"
+        policy_id: "inazuma-information-security-policy"
+      - filename: "Inazuma.co%20Data%20Protection%20Policy.pdf"
+        policy_id: "inazuma-data-protection-policy"
+        regulatory_references: ["Digital Personal Data Protection Act 2023 (DPDP Act, India)"]
+    attributes:
+      policy_id:    { type: string, pk: true,  gliner_eligible: false }
+      title:        { type: string, gliner_eligible: false }
+      document_type:{ type: string, gliner_eligible: false }
+
+  PolicySection:
+    description: "A named section extracted from a Policy document."
+    anchor_source: SRC-017
+    extraction_method: pdf_section_split
+    parent_entity: Policy
+    attributes:
+      section_title:
+        type: string
+        gliner_eligible: false
+      section_text:
+        type: string
+        gliner_eligible: true
+        label_pack: policy_doc
+        placeholder_exclusion: true
+        placeholder_pattern: "\\[Provide a detailed description[^\\]]*\\]"
+
+# ---------------------------------------------------------------------------
+# RELATIONSHIP TYPES
+# Full extraction rules in: relationship_contract.yaml
+# ---------------------------------------------------------------------------
+
+relationship_types:
+
+  - name: MANAGES_CLIENT
+    subject: Employee
+    object: Client
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Client.business_representative_employee"
+
+  - name: MANAGES_VENDOR
+    subject: Employee
+    object: Vendor
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Vendor.management_representative_employee"
+
+  - name: REPORTS_TO
+    subject: Employee
+    object: Employee
+    cardinality: "N:1"
+    self_join: true
+    extraction: structured
+    via_field: "Employee.reports_to"
+
+  - name: HAS_REPORTEE
+    subject: Employee
+    object: Employee
+    cardinality: "1:N"
+    self_join: true
+    extraction: structured
+    via_field: "Employee.reportees"
+    inverse_of: REPORTS_TO
+
+  - name: SENT_EMAIL
+    subject: Employee
+    object: Email
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Email.sender_emp_id"
+
+  - name: RECEIVED_EMAIL
+    subject: Employee
+    object: Email
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Email.recipient_emp_id"
+
+  - name: EMAIL_IN_THREAD
+    subject: Email
+    object: EmailThread
+    cardinality: "N:1"
+    extraction: structured
+    via_field: "Email.thread_id"
+
+  - name: SENT_CONVERSATION
+    subject: Employee
+    object: Conversation
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Conversation.sender_emp_id"
+
+  - name: RECEIVED_CONVERSATION
+    subject: Employee
+    object: Conversation
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Conversation.recipient_emp_id"
+
+  - name: AUTHORED_POST
+    subject: Employee
+    object: Post
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Post.emp_id"
+
+  - name: PURCHASED_PRODUCT
+    subject: Customer
+    object: Product
+    via_entity: SalesRecord
+    cardinality: "M:N"
+    extraction: structured
+
+  - name: REVIEWED_PRODUCT
+    subject: Customer
+    object: Product
+    via_entity: ProductReview
+    cardinality: "M:N"
+    extraction: structured
+    note: "DQR-002 — review_content is per-product aggregate; relationship is structural, not evidential of individual opinion"
+
+  - name: HAD_SUPPORT_CHAT
+    subject: Customer
+    object: SupportChat
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "SupportChat.customer_id"
+
+  - name: HANDLED_SUPPORT_CHAT
+    subject: Employee
+    object: SupportChat
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "SupportChat.emp_id"
+
+  - name: SUPPORT_CHAT_ABOUT_PRODUCT
+    subject: SupportChat
+    object: Product
+    cardinality: "N:1"
+    extraction: structured
+    via_field: "SupportChat.product_id"
+
+  - name: RAISED_TICKET
+    subject: Employee
+    object: ITTicket
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "ITTicket.raised_by_emp_id"
+
+  - name: RESOLVED_TICKET
+    subject: Employee
+    object: ITTicket
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "ITTicket.emp_id"
+
+  - name: AUTHORED_SO_POST
+    subject: Employee
+    object: StackOverflowPost
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "StackOverflowPost.employee_id"
+    note: "Use employee_id (emp_XXXX overlay), not OwnerUserId (SO integer)"
+
+  - name: ANSWER_TO_QUESTION
+    subject: StackOverflowPost
+    object: StackOverflowPost
+    cardinality: "N:1"
+    self_join: true
+    extraction: structured
+    via_field: "StackOverflowPost.ParentId"
+    filter: "PostTypeId == 2"
+
+  - name: AUTHORED_CODE_FILE
+    subject: Employee
+    object: CodeFile
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "CodeFile.emp_id"
+
+  - name: CODE_FILE_HAS_ISSUE
+    subject: CodeFile
+    object: GitHubIssue
+    cardinality: "1:1"
+    extraction: structured
+    note: "Source schema supports only one issue per file"
+
+  - name: INVOICE_FOR_CUSTOMER
+    subject: Invoice
+    object: Customer
+    cardinality: "N:1"
+    extraction: pdf_table_parse
+    via_field: "Invoice.customer_id"
+
+  - name: INVOICE_LINE_CONTAINS_PRODUCT
+    subject: InvoiceLineItem
+    object: Product
+    cardinality: "N:1"
+    extraction: pdf_table_parse
+    via_field: "InvoiceLineItem.product_id"
+
+  - name: HAS_RESUME
+    subject: Employee
+    object: Resume
+    cardinality: "1:N"
+    extraction: structured
+    via_field: "Resume.emp_id"
+    linkage_confidence: low
+    note: "DQR-003 — emp_id does not match resume owner; treat as provisional until manual verification"
+
+  - name: POLICY_GOVERNS_ENTITY
+    subject: Policy
+    object: Employee
+    cardinality: "M:N"
+    extraction: gliner
+    note: "Extracted from PolicySection.section_text — no structured FK available"

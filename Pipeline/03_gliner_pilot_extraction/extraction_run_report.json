@@ -1,0 +1,97 @@
+{
+  "records_processed": 49,
+  "chunks_processed": 50,
+  "mentions_accepted": 235,
+  "mentions_for_review": 52,
+  "mentions_rejected": 4443,
+  "label_pack_stats": {
+    "core_enterprise": 97,
+    "crm_support": 94,
+    "hr_resume": 25,
+    "technical_it": 49,
+    "policy_doc": 22
+  },
+  "top_labels": [
+    [
+      "person",
+      74
+    ],
+    [
+      "product",
+      59
+    ],
+    [
+      "organization",
+      30
+    ],
+    [
+      "date",
+      17
+    ],
+    [
+      "product feature",
+      12
+    ],
+    [
+      "technology",
+      7
+    ],
+    [
+      "skill",
+      6
+    ],
+    [
+      "previous employer",
+      5
+    ],
+    [
+      "regulation",
+      4
+    ],
+    [
+      "email address",
+      3
+    ],
+    [
+      "job title",
+      3
+    ],
+    [
+      "issue complaint",
+      2
+    ],
+    [
+      "location",
+      2
+    ],
+    [
+      "certification",
+      2
+    ],
+    [
+      "software",
+      2
+    ],
+    [
+      "infrastructure",
+      2
+    ],
+    [
+      "error code",
+      2
+    ],
+    [
+      "department",
+      1
+    ],
+    [
+      "code symbol",
+      1
+    ],
+    [
+      "data category",
+      1
+    ]
+  ],
+  "known_issues": []
+}

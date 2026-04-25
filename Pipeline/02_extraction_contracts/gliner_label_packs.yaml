@@ -1,0 +1,419 @@
+# =============================================================================
+# gliner_label_packs.yaml
+# Named, versioned collections of GLiNER entity labels
+# Stage: 02_extraction_contracts
+# Derived from: ontology.yaml + source domain analysis
+# Generated: 2026-04-25
+#
+# DESIGN PRINCIPLES
+# -----------------
+# 1. Labels are scoped to the domain they appear in — narrower packs yield
+#    higher precision than a single global label set.
+# 2. Every pack has a version string. Changing a label set MUST increment
+#    the version so provenance records remain traceable.
+# 3. Each label has a canonical_entity_type (the ontology type it resolves
+#    to), an extraction_action (link / create / attribute), and a
+#    resolution_strategy (how to match mention → canonical node).
+# 4. ID-format fields (emp_XXXX, UUIDs, ASINs, 5-char codes) are NEVER
+#    passed to GLiNER — they are handled by structured_read routing.
+# 5. confidence_threshold: minimum GLiNER confidence score to accept a
+#    mention. Mentions below threshold are dropped, not quarantined.
+# =============================================================================
+
+label_packs_schema_version: "1.0"
+ontology_version: "1.0"
+
+packs:
+
+  # ---------------------------------------------------------------------------
+  # core_enterprise
+  # Cross-domain pack for general business prose: email bodies, conversation
+  # text, social posts, and any field that mixes multiple entity types.
+  # Used by: SRC-003 (text), SRC-009 (subject, body), SRC-010 (Title, Post)
+  # ---------------------------------------------------------------------------
+  core_enterprise:
+    version: "1.0.0"
+    description: "General enterprise entity types — people, orgs, products, locations, dates"
+    confidence_threshold: 0.60
+    applicable_sources: [SRC-003, SRC-009, SRC-010, SRC-011]
+    labels:
+
+      PERSON:
+        description: "A named individual mentioned in text"
+        examples: ["Priya Sharma", "the HR manager John", "sent by Ravi"]
+        canonical_entity_type: Employee
+        resolution_strategy: >
+          Fuzzy-match mention against Employee.Name from SRC-011.
+          If match score ≥ 0.85 → link to Employee node.
+          If no match → create UnresolvedPerson node with flag needs_review.
+        extraction_action: link_or_create
+        do_not_extract_from: [emp_id, sender_emp_id, recipient_emp_id,
+                               business_representative_employee,
+                               management_representative_employee]
+
+      ORGANIZATION:
+        description: "A named company, department, team, or institution"
+        examples: ["Inazuma.co", "the Finance team", "Northwind Ltd", "AWS"]
+        canonical_entity_type: [Client, Vendor]
+        resolution_strategy: >
+          Match against Client.client_name and Vendor.vendor_name.
+          If match score ≥ 0.80 → link to Client or Vendor node.
+          If no match → create UnresolvedOrganization node.
+        extraction_action: link_or_create
+
+      PRODUCT:
+        description: "A named product mentioned in prose"
+        examples: ["the wireless mouse", "Sony headphones", "product B09XYZ"]
+        canonical_entity_type: Product
+        resolution_strategy: >
+          Match against Product.product_name (fuzzy, threshold 0.80).
+          If ASIN pattern detected (^[A-Z0-9]{10}$) → direct structured lookup,
+          not GLiNER output — this case should not reach GLiNER.
+        extraction_action: link_or_create
+
+      DATE:
+        description: "A calendar date or time reference in prose"
+        examples: ["last Tuesday", "March 2025", "Q3"]
+        canonical_entity_type: null
+        resolution_strategy: >
+          Normalize to ISO-8601 using dateparser library.
+          Store as attribute on the containing entity, not as a graph node.
+        extraction_action: attribute
+        exclude_value: "03-01-2012"
+        exclude_reason: "DQR-001 — synthetic constant DOJ; discard if extracted"
+
+      LOCATION:
+        description: "A city, country, region, or address component"
+        examples: ["Bangalore", "Germany", "the Mumbai office"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute; optionally link to a Location node in future stages"
+        extraction_action: attribute
+
+      EMAIL_ADDRESS:
+        description: "An email address appearing in prose (not in structured fields)"
+        examples: ["reach me at r.sharma@inazuma.co"]
+        canonical_entity_type: Employee
+        resolution_strategy: >
+          Match email against Employee.email from SRC-011.
+          If match → link to Employee node.
+        extraction_action: link_or_create
+
+      DEPARTMENT:
+        description: "An internal organizational department or division"
+        examples: ["HR department", "the Engineering team", "Finance"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on containing entity; aggregate in future org-graph stage"
+        extraction_action: attribute
+
+      MONETARY_AMOUNT:
+        description: "A monetary value mentioned in text"
+        examples: ["₹5,000", "$200", "five thousand rupees"]
+        canonical_entity_type: null
+        resolution_strategy: "Normalize currency symbol and numeric value; store as attribute"
+        extraction_action: attribute
+
+  # ---------------------------------------------------------------------------
+  # crm_support
+  # Customer-facing content: support chat transcripts, product descriptions,
+  # product reviews. Adds ISSUE/COMPLAINT and SENTIMENT labels.
+  # Used by: SRC-005 (about_product), SRC-007 (text), SRC-008 (review_*)
+  # ---------------------------------------------------------------------------
+  crm_support:
+    version: "1.0.0"
+    description: "CRM domain — customers, products, support issues, sentiment signals"
+    confidence_threshold: 0.60
+    applicable_sources: [SRC-005, SRC-007, SRC-008]
+    labels:
+
+      PERSON:
+        description: "A named person — customer or employee — in support context"
+        examples: ["Mr. Alfreds", "the support agent Maria"]
+        canonical_entity_type: [Customer, Employee]
+        resolution_strategy: >
+          Match against Customer.customer_name (threshold 0.80), then
+          Employee.Name (threshold 0.80). Prefer Customer match in CRM context.
+        extraction_action: link_or_create
+
+      PRODUCT:
+        description: "A product name or model mentioned in support text"
+        examples: ["the Sony headphones", "this laptop", "model WH-1000XM4"]
+        canonical_entity_type: Product
+        resolution_strategy: >
+          Match against Product.product_name (fuzzy, threshold 0.80).
+          ASIN patterns → structured lookup; should not appear here.
+        extraction_action: link_or_create
+
+      PRODUCT_FEATURE:
+        description: "A specific product attribute, feature, or component"
+        examples: ["battery life", "noise cancellation", "USB-C port"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on the nearest PRODUCT mention in context"
+        extraction_action: attribute
+
+      ISSUE_COMPLAINT:
+        description: "A described problem, defect, or complaint"
+        examples: ["the device stopped working", "incorrect shipment", "login error"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on SupportChat or ITTicket in context"
+        extraction_action: attribute
+
+      SENTIMENT_POSITIVE:
+        description: "A positive sentiment expression toward a product or service"
+        examples: ["excellent quality", "highly recommend", "works perfectly"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as sentiment=positive attribute on containing ProductReview or SupportChat"
+        extraction_action: attribute
+        dedup_note: "DQR-002 — applies per product_id, not per customer_id"
+
+      SENTIMENT_NEGATIVE:
+        description: "A negative sentiment expression"
+        examples: ["poor quality", "would not buy again", "complete waste"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as sentiment=negative attribute on containing entity"
+        extraction_action: attribute
+        dedup_note: "DQR-002 — applies per product_id, not per customer_id"
+
+      ORGANIZATION:
+        description: "A company or brand mentioned in customer context"
+        examples: ["Sony", "Amazon", "the seller"]
+        canonical_entity_type: [Client, Vendor]
+        resolution_strategy: >
+          Match against Client.client_name and Vendor.vendor_name (threshold 0.80).
+        extraction_action: link_or_create
+
+      MONETARY_AMOUNT:
+        description: "A price, discount, or refund amount"
+        examples: ["₹2,499", "50% off", "full refund"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute; normalize ₹ symbol and commas"
+        extraction_action: attribute
+
+      DATE:
+        description: "A purchase date, delivery date, or warranty period"
+        examples: ["delivered on 14th March", "within 30 days"]
+        canonical_entity_type: null
+        resolution_strategy: "Normalize to ISO-8601; store as attribute"
+        extraction_action: attribute
+
+  # ---------------------------------------------------------------------------
+  # technical_it
+  # Technical content: IT tickets, StackOverflow posts, GitHub issues and code.
+  # Adds SOFTWARE, ERROR_CODE, TECHNOLOGY, CODE_SYMBOL labels.
+  # Used by: SRC-013 (Title, Body), SRC-014 (Issue, Resolution),
+  #          SRC-015 (code_comments, issues.title, issues.description)
+  # ---------------------------------------------------------------------------
+  technical_it:
+    version: "1.0.0"
+    description: "IT & engineering domain — software, errors, technologies, code symbols"
+    confidence_threshold: 0.55   # lower threshold; technical text has unusual casing/jargon
+    applicable_sources: [SRC-013, SRC-014, SRC-015]
+    labels:
+
+      PERSON:
+        description: "A named engineer, reviewer, or reporter in technical context"
+        examples: ["assigned to Vikram", "reported by dev-ops lead Anand"]
+        canonical_entity_type: Employee
+        resolution_strategy: >
+          Match against Employee.Name (threshold 0.80).
+          Fallback: match against employee_Name overlay in SRC-013.
+        extraction_action: link_or_create
+
+      SOFTWARE:
+        description: "A named software application, service, platform, or tool"
+        examples: ["Kubernetes", "PostgreSQL", "Slack", "VS Code", "Jenkins"]
+        canonical_entity_type: null
+        resolution_strategy: "Create Software node with name; normalize to lowercase slug"
+        extraction_action: create
+
+      TECHNOLOGY:
+        description: "A programming language, framework, protocol, or standard"
+        examples: ["Python", "REST API", "OAuth2", "React", "gRPC"]
+        canonical_entity_type: null
+        resolution_strategy: "Create Technology node; normalize to lowercase slug"
+        extraction_action: create
+
+      ERROR_CODE:
+        description: "An error code, HTTP status code, or exception class name"
+        examples: ["HTTP 500", "NullPointerException", "ORA-00942", "SIGKILL"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on ITTicket or StackOverflowPost in context"
+        extraction_action: attribute
+
+      CODE_SYMBOL:
+        description: "A function name, class name, variable, or module from source code"
+        examples: ["authenticate_user()", "UserService", "config.yaml", "__init__"]
+        canonical_entity_type: null
+        resolution_strategy: >
+          Store as attribute on CodeFile. Link to CodeFile via surrogate key.
+          Only extract from code_comments and identifier_names pre-extracted fields.
+        extraction_action: attribute
+        applicable_fields_only: [code_comments, identifier_names]
+
+      INFRASTRUCTURE:
+        description: "A named server, database, cloud resource, or network component"
+        examples: ["prod-db-01", "S3 bucket", "load balancer", "VPN gateway"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on containing entity"
+        extraction_action: attribute
+
+      TODO_FIXME:
+        description: "A TODO, FIXME, HACK, or NOTE comment directive in code"
+        examples: ["TODO: refactor this", "FIXME: memory leak here", "HACK: temporary workaround"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on CodeFile with source line reference"
+        extraction_action: attribute
+        applicable_fields_only: [code_comments]
+
+      DATE:
+        description: "A relevant date in technical context (e.g., incident date)"
+        examples: ["since the deploy on 2025-04-01", "ticket opened last week"]
+        canonical_entity_type: null
+        resolution_strategy: "Normalize to ISO-8601; store as attribute"
+        extraction_action: attribute
+        exclude_value: "2025-05-08"
+        exclude_reason: "DQR-008 — GitHubIssue.created_at generation artifact"
+
+      ORGANIZATION:
+        description: "A company or vendor mentioned in technical context"
+        examples: ["AWS", "GitHub", "Atlassian"]
+        canonical_entity_type: [Client, Vendor]
+        resolution_strategy: >
+          Match against Client.client_name and Vendor.vendor_name (threshold 0.75).
+        extraction_action: link_or_create
+
+  # ---------------------------------------------------------------------------
+  # hr_resume
+  # HR content: resume text, employee bios, skills descriptions.
+  # Adds SKILL, EDUCATION, CERTIFICATION, PREVIOUS_EMPLOYER labels.
+  # Used by: SRC-011 (description), SRC-012 (content)
+  # ---------------------------------------------------------------------------
+  hr_resume:
+    version: "1.0.0"
+    description: "HR domain — skills, education, experience, certifications, previous employers"
+    confidence_threshold: 0.60
+    applicable_sources: [SRC-011, SRC-012]
+    labels:
+
+      PERSON:
+        description: "A named individual referenced in a resume or bio"
+        examples: ["mentored by Dr. Kapoor", "reference: Sunita Nair"]
+        canonical_entity_type: Employee
+        resolution_strategy: >
+          Match against Employee.Name (threshold 0.80).
+          For SRC-012 records, note DQR-003 — emp_id linkage is low_confidence.
+        extraction_action: link_or_create
+        linkage_warning: "DQR-003 — for SRC-012, link confidence is low until emp_id verified"
+
+      SKILL:
+        description: "A technical or professional skill or competency"
+        examples: ["Python", "machine learning", "project management", "SQL"]
+        canonical_entity_type: null
+        resolution_strategy: >
+          Normalize to lowercase slug. Compare against Employee.skills
+          (comma-split) to deduplicate. Store as Skill node if new.
+        extraction_action: create
+        note: "Augments the comma-split structured skills field — captures skills only in prose"
+
+      EDUCATION:
+        description: "A degree, institution, or field of study"
+        examples: ["B.Tech from IIT Delhi", "MBA", "Computer Science"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as Education node linked to Resume"
+        extraction_action: create
+
+      CERTIFICATION:
+        description: "A professional certification or license"
+        examples: ["AWS Certified Solutions Architect", "PMP", "CISSP"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as Certification node linked to Resume"
+        extraction_action: create
+
+      PREVIOUS_EMPLOYER:
+        description: "A company or organization the person previously worked at"
+        examples: ["worked at Infosys", "formerly at TCS", "ex-Google"]
+        canonical_entity_type: [Client, Vendor]
+        resolution_strategy: >
+          Match against Client.client_name and Vendor.vendor_name (threshold 0.75).
+          If no match → create PreviousEmployer node.
+        extraction_action: link_or_create
+
+      JOB_TITLE:
+        description: "A past or current job title or role"
+        examples: ["Senior Software Engineer", "Data Analyst", "Product Manager"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on Resume or Employee node"
+        extraction_action: attribute
+
+      TECHNOLOGY:
+        description: "A technology, framework, or tool mentioned in HR context"
+        examples: ["TensorFlow", "Kubernetes", "Java Spring Boot"]
+        canonical_entity_type: null
+        resolution_strategy: "Create Technology node; normalize to lowercase slug"
+        extraction_action: create
+
+      DATE:
+        description: "An employment or education date"
+        examples: ["joined in 2019", "graduated 2016", "from Jan 2020 to March 2023"]
+        canonical_entity_type: null
+        resolution_strategy: "Normalize to ISO-8601 range; store as attribute"
+        extraction_action: attribute
+        exclude_value: "03-01-2012"
+        exclude_reason: "DQR-001 — synthetic DOJ constant; discard if extracted from HR content"
+
+  # ---------------------------------------------------------------------------
+  # policy_doc
+  # Policy and compliance documents: employee handbook, security policy,
+  # data protection policy.
+  # Used by: SRC-017 (section_text)
+  # ---------------------------------------------------------------------------
+  policy_doc:
+    version: "1.0.0"
+    description: "Policy documents — regulations, obligations, roles, compliance terms"
+    confidence_threshold: 0.65   # higher threshold for formal document extraction
+    applicable_sources: [SRC-017]
+    labels:
+
+      REGULATION:
+        description: "A named law, regulation, standard, or compliance framework"
+        examples: ["GDPR", "DPDP Act 2023", "ISO 27001", "IT Act 2000"]
+        canonical_entity_type: null
+        resolution_strategy: "Create Regulation node with name and normalize abbreviation"
+        extraction_action: create
+
+      POLICY_OBLIGATION:
+        description: "A stated obligation, prohibition, or requirement"
+        examples: ["employees must not share credentials", "data must be encrypted at rest"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as attribute on PolicySection; flag for obligation graph"
+        extraction_action: attribute
+
+      ROLE_OR_POSITION:
+        description: "A job role, department, or responsible party named in policy"
+        examples: ["Data Protection Officer", "IT Security team", "line manager"]
+        canonical_entity_type: Employee
+        resolution_strategy: >
+          Match against Employee.category and Employee.Level fields (pattern match).
+          If no structural match → create PolicyRole node.
+        extraction_action: link_or_create
+
+      ORGANIZATION:
+        description: "An organization named in policy context"
+        examples: ["Inazuma.co", "the Board of Directors", "third-party vendors"]
+        canonical_entity_type: [Client, Vendor]
+        resolution_strategy: "Match against Client/Vendor name (threshold 0.80)"
+        extraction_action: link_or_create
+
+      DATA_CATEGORY:
+        description: "A category of personal or sensitive data referenced"
+        examples: ["personal data", "sensitive personal information", "biometric data"]
+        canonical_entity_type: null
+        resolution_strategy: "Store as DataCategory node for data lineage graph"
+        extraction_action: create
+
+      PLACEHOLDER:
+        description: "An unfilled template placeholder — must be flagged, not extracted as content"
+        examples: ["[Provide a detailed description...]", "[Insert policy text here]"]
+        canonical_entity_type: null
+        resolution_strategy: "Discard mention; set section_completeness=incomplete on parent PolicySection"
+        extraction_action: discard
+        reason: "DQR-009 — Employee Handbook contains unfilled placeholders"

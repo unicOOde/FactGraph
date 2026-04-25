@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Pipeline/02_extraction_contracts/mention_schema.json",
+  "title": "Mention",
+  "description": "Runtime output record written to mentions.jsonl by the GLiNER pilot runner (Stage 03). This is the narrow shape produced at extraction time. Full provenance enrichment (char offsets, DQR flags, resolution status) is defined in provenance_schema.json and applied during validation.",
+  "version": "1.0",
+  "type": "object",
+  "required": [
+    "mention_id",
+    "pipeline_stage",
+    "source_id",
+    "file_path",
+    "record_id",
+    "field",
+    "label",
+    "text",
+    "normalized_text",
+    "char_start",
+    "char_end",
+    "confidence",
+    "extraction_method",
+    "model_name",
+    "label_pack",
+    "canonical_entity_id",
+    "requires_review"
+  ],
+  "properties": {
+    "mention_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID v4 assigned at extraction time."
+    },
+    "pipeline_stage": {
+      "type": "string",
+      "const": "03_gliner_pilot_extraction"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^SRC-[0-9]{3}$",
+      "description": "Source identifier from 01_source_analysis (e.g. SRC-014)."
+    },
+    "file_path": {
+      "type": "string",
+      "description": "Relative path from dataset root to the source file."
+    },
+    "record_id": {
+      "type": ["string", "integer"],
+      "description": "Primary key of the source record. Surrogate keys use the sha256 recipe defined in ontology.yaml."
+    },
+    "field": {
+      "type": "string",
+      "description": "Source field name the text was extracted from (e.g. 'Issue', 'body'). Dot notation for nested fields."
+    },
+    "label": {
+      "type": "string",
+      "description": "GLiNER label assigned to this span. Must be a label defined in gliner_label_packs.yaml for the given label_pack."
+    },
+    "text": {
+      "type": "string",
+      "description": "Exact surface form of the extracted span as returned by GLiNER."
+    },
+    "normalized_text": {
+      "type": "string",
+      "description": "Lowercased, stripped version of text. Used for dedup across overlapping chunks."
+    },
+    "char_start": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Start character offset of the span within the field value (after pre_parse, before chunking offset is applied)."
+    },
+    "char_end": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "End character offset (exclusive) of the span."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "GLiNER score for this span. Mentions below the label_pack threshold are written to rejected_mentions.jsonl, not here."
+    },
+    "extraction_method": {
+      "type": "string",
+      "enum": ["gliner_ner", "gliner_relation"],
+      "description": "Extraction method as specified in source_routing.yaml."
+    },
+    "model_name": {
+      "type": "string",
+      "description": "GLiNER model checkpoint used (e.g. 'knowledgator/gliner-multitask-large-v0.5')."
+    },
+    "label_pack": {
+      "type": "string",
+      "description": "Label pack name and version (e.g. 'it_ticket_labels:v0.1'). Must match a pack in gliner_label_packs.yaml."
+    },
+    "canonical_entity_id": {
+      "type": ["string", "null"],
+      "description": "Resolved canonical entity ID. Null at extraction time; populated by the entity resolution stage."
+    },
+    "requires_review": {
+      "type": "boolean",
+      "description": "True when confidence is in the review band [threshold, threshold + review_margin). These records go to review_queue.jsonl."
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "mention_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "pipeline_stage": "03_gliner_pilot_extraction",
+      "source_id": "SRC-014",
+      "file_path": "Dataset/IT_Service_Management/it_tickets.json",
+      "record_id": "ticket:123",
+      "field": "Issue",
+      "label": "technical issue",
+      "text": "VPN connection fails after password reset",
+      "normalized_text": "vpn connection fails after password reset",
+      "char_start": 42,
+      "char_end": 83,
+      "confidence": 0.84,
+      "extraction_method": "gliner_ner",
+      "model_name": "knowledgator/gliner-multitask-large-v0.5",
+      "label_pack": "it_ticket_labels:v0.1",
+      "canonical_entity_id": null,
+      "requires_review": false
+    }
+  ]
+}
