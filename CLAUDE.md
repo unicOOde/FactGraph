@@ -42,9 +42,12 @@ Pipeline/
   04_pioneer_training_package/    ← Stage 04 complete: Pioneer fine-tune training package
   05_entity_resolution/           ← Stage 05 complete: resolved nodes, edges, graph export
 src/                              ← Python pipeline code (Stage 03+)
-scripts/                          ← Standalone scripts (smoke tests, etc.)
+scripts/                          ← Standalone scripts (smoke tests, Neo4j loader, etc.)
 tasks/                            ← Task specs for each pipeline stage
 gliner.md                         ← GLiNER strategy reference
+build_graph.cypher                ← Meta-graph: factgraph's own design as Cypher
+queries.cypher                    ← 10 demo queries on the meta-graph
+.env.example                      ← Template for Neo4j connection vars (.env is gitignored)
 ```
 
 ## Pipeline Stage Sequence
@@ -234,3 +237,36 @@ All files in `Pipeline/02_extraction_contracts/`:
 | SRC-015 | Workspace/GitHub/GitHub.json | hash (md5) | code_comments, issues.title, issues.description |
 | SRC-016 | Customer_Relation_Management/Customer_orders/invoice_*.pdf | customer_id from header | No (table parse only) |
 | SRC-017 | Policy_Documents/*.pdf | policy_id (slugified filename) | section_text (strip placeholders first) |
+
+## Meta-Graph (Repo as Knowledge Graph)
+
+A separate, optional knowledge graph of the **factgraph repo itself** — its
+pipeline stages, sources, contracts, DQRs, and validation rules — loaded into
+a local Neo4j instance. Independent of the data pipeline above; it treats
+factgraph's own design as the data.
+
+| File | Purpose |
+|------|---------|
+| `build_graph.cypher` | 65 idempotent MERGE statements → 257 nodes, 558 edges across 19 labels |
+| `queries.cypher` | 10 demo queries (sources↔packs, DQRs, validation, data flow) |
+| `scripts/load_neo4j.py` | Reads `.env` and loads `build_graph.cypher` into Neo4j |
+| `scripts/run_queries.py` | Runs every query in `queries.cypher` and prints result counts |
+| `.env.example` | Template for `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` |
+
+Quick start:
+
+```bash
+pip install neo4j
+cp .env.example .env             # edit .env with your local Neo4j password
+# Start a local DBMS in Neo4j Desktop, then:
+python scripts/load_neo4j.py     # load the meta-graph
+python scripts/run_queries.py    # verify with 10 demo queries
+```
+
+Browse at http://localhost:7474 — try `MATCH (n) RETURN n LIMIT 200`.
+
+Node labels: `PipelineStage`, `Source`, `SourceField`, `EntityType`,
+`RelationshipType`, `LabelPack`, `GlinerLabel`, `DQR`, `ValidationRule`,
+`ContractFile`, `ChunkingStrategy`, `ConfidenceTier`, `ExtractionMethod`,
+`Module`, `Script`, `ExternalTool`, `OutputArtifact`, `Document`,
+`GlobalJoinKey`.

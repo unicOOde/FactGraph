@@ -145,9 +145,60 @@ src/
     chunking.py           ← SW512-50 / MH-SW512-50 / RS / FB512 strategies
     mention_schema.py     ← Pydantic Mention model
     validation.py         ← confidence routing + forbidden field guards
+  resolution/
+    build_graph.py        ← Stage 05 entity resolution + graph export
+  training/
+    build_pioneer_package.py  ← Stage 04 Pioneer training package builder
   utils/
     io.py                 ← JSONL / JSON read-write helpers
     logging.py            ← console + file logging setup
 scripts/
-  smoke_test_gliner.py    ← minimal GLiNER connectivity test
+  smoke_test_gliner.py        ← minimal GLiNER connectivity test
+  validate_pioneer_package.py ← Stage 04 sanity checks
+  load_neo4j.py               ← loads build_graph.cypher into local Neo4j
+  run_queries.py              ← runs queries.cypher against local Neo4j
+build_graph.cypher        ← meta-graph of the repo itself (Cypher)
+queries.cypher            ← 10 demo queries on the meta-graph
+.env.example              ← template for Neo4j connection vars
 ```
+
+---
+
+## Meta-Graph
+
+In addition to the data pipeline, this repo ships a small **knowledge graph
+of factgraph itself** — its 5 pipeline stages, 17 sources, 21 entity types,
+25 relationship types, 5 label packs, 13 DQRs, 25 validation rules, 19
+global join keys, and the modules / contracts that tie them together —
+loaded into a local Neo4j database for browsing and querying.
+
+**Graph size:** 257 nodes, 558 relationships across 19 labels.
+
+### Quick Start
+
+```bash
+pip install neo4j
+cp .env.example .env       # edit with your local Neo4j password
+# Start a local DBMS in Neo4j Desktop (default user: neo4j)
+python scripts/load_neo4j.py
+python scripts/run_queries.py
+```
+
+Browse at http://localhost:7474 and run e.g. `MATCH (n) RETURN n LIMIT 200`,
+or open `queries.cypher` for examples like:
+
+- Which sources feed which label pack?
+- Which DQRs affect more than one source?
+- Which entity types are extracted by GLiNER vs structured read?
+- Which validation rules encode each DQR?
+- Full data-flow path: Source → Field → LabelPack → GlinerLabel → EntityType
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `build_graph.cypher` | 65 idempotent MERGE statements |
+| `queries.cypher` | 10 demo queries |
+| `scripts/load_neo4j.py` | Reads `.env`, loads the Cypher |
+| `scripts/run_queries.py` | Runs all queries and prints counts |
+| `.env.example` | Template for `NEO4J_URI/USER/PASSWORD/DATABASE` (`.env` is gitignored) |

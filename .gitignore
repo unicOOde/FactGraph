@@ -40,3 +40,7 @@ Thumbs.db
 # Temp files
 *.tmp
 *.bak
+
+# Local environment / secrets
+.env
+.env.local
