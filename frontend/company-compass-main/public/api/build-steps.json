@@ -1,0 +1,13 @@
+{
+  "progress": 100,
+  "steps": [
+    { "id": "normalize", "label": "Normalize source records", "detail": "34 / 34", "done": true },
+    { "id": "entities", "label": "Extract entities", "detail": "19 found", "done": true },
+    { "id": "facts", "label": "Extract facts", "detail": "67 found", "done": true },
+    { "id": "relationships", "label": "Identify relationships", "detail": "42 created", "done": true },
+    { "id": "conflicts", "label": "Detect conflicts", "detail": "3 found", "done": true },
+    { "id": "files", "label": "Generate memory files", "detail": "23 created", "done": true },
+    { "id": "graph", "label": "Build knowledge graph", "detail": "100%", "done": true },
+    { "id": "context", "label": "Create AI context endpoints", "detail": "100%", "done": true }
+  ]
+}

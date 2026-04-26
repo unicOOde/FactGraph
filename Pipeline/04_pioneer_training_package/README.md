@@ -8,10 +8,10 @@ extract entity mentions from 17 heterogeneous enterprise data sources.
 | File | Purpose |
 |------|---------|
 | `pioneer_prompt.md` | Full task description and label pack reference for Pioneer |
-| `train.jsonl` | 14 positive training examples (accepted GLiNER mentions) |
-| `eval.jsonl` | 70 eval examples across 8 domain slices |
+| `train.jsonl` | 1968 positive training examples (accepted GLiNER mentions) |
+| `eval.jsonl` | 8792 eval examples across 8 domain slices |
 | `hard_negatives.jsonl` | 10 forbidden-pattern examples (model must output no mentions) |
-| `regression_tests.jsonl` | 37 high-confidence accepted extractions for regression |
+| `regression_tests.jsonl` | 5264 high-confidence accepted extractions for regression |
 | `ontology.yaml` | Entity type ontology (copy of Stage 02 contract) |
 | `source_routing.yaml` | Per-source field dispatch rules (copy of Stage 02 contract) |
 | `gliner_label_packs.yaml` | 5 domain label packs with thresholds (copy of Stage 02 contract) |
@@ -24,24 +24,24 @@ extract entity mentions from 17 heterogeneous enterprise data sources.
 
 | Domain | Examples |
 |--------|----------|
-| `support_chat_extraction` | 3 |
-| `it_ticket_extraction` | 6 |
-| `communication_extraction` | 12 |
-| `resume_extraction` | 2 |
-| `policy_extraction` | 4 |
+| `support_chat_extraction` | 300 |
+| `it_ticket_extraction` | 326 |
+| `communication_extraction` | 1600 |
+| `resume_extraction` | 900 |
+| `policy_extraction` | 396 |
 | `forbidden_id_hallucination` | 5 |
 | `invalid_label_detection` | 1 |
-| `regression_suite` | 37 |
+| `regression_suite` | 5264 |
 
 ## Sources in Training Set
 
 | source_id | train examples |
 |-----------|---------------|
-| SRC-003 | 3 |
-| SRC-005 | 3 |
-| SRC-008 | 1 |
-| SRC-013 | 5 |
-| SRC-015 | 2 |
+| SRC-003 | 400 |
+| SRC-005 | 499 |
+| SRC-008 | 300 |
+| SRC-013 | 493 |
+| SRC-015 | 276 |
 
 ## Design Notes
 

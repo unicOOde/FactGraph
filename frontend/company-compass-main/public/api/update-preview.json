@@ -1,0 +1,9 @@
+{
+  "ticket": { "id": "INC-882", "title": "Dashboard latency issue", "currentStatus": "Open", "newStatus": "Resolved", "note": "Customer confirmed the issue has been fixed after UI optimization.", "updateTime": "2026-04-25 11:20" },
+  "impact": {
+    "facts": "2 will change",
+    "files": "3 will update",
+    "graph": "2 relationships will change",
+    "risk": "ACME operational risk will decrease"
+  }
+}

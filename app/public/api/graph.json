@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    { "id": "anna", "type": "Person", "label": "Anna Meyer" },
+    { "id": "acme", "type": "Customer", "label": "ACME Corp" },
+    { "id": "product", "type": "Product", "label": "Analytics Suite" },
+    { "id": "policy", "type": "Policy", "label": "Security Review" },
+    { "id": "ticket", "type": "Ticket", "label": "INC-882 Dashboard Latency" },
+    { "id": "project", "type": "Project", "label": "ACME Renewal Q3" }
+  ],
+  "edges": [
+    { "from": "anna", "to": "acme", "label": "owns account" },
+    { "from": "acme", "to": "product", "label": "uses" },
+    { "from": "acme", "to": "policy", "label": "governed by" },
+    { "from": "ticket", "to": "product", "label": "depends on" },
+    { "from": "project", "to": "ticket", "label": "affected by" },
+    { "from": "project", "to": "acme", "label": "for" }
+  ]
+}

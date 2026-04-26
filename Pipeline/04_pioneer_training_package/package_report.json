@@ -1,73 +1,109 @@
 {
-  "train_examples": 14,
-  "eval_examples": 70,
+  "train_examples": 1968,
+  "eval_examples": 8792,
   "hard_negatives": 10,
-  "regression_tests": 37,
+  "regression_tests": 5264,
   "eval_domain_counts": {
-    "support_chat_extraction": 3,
-    "it_ticket_extraction": 6,
-    "communication_extraction": 12,
-    "resume_extraction": 2,
-    "policy_extraction": 4,
+    "support_chat_extraction": 300,
+    "it_ticket_extraction": 326,
+    "communication_extraction": 1600,
+    "resume_extraction": 900,
+    "policy_extraction": 396,
     "forbidden_id_hallucination": 5,
     "invalid_label_detection": 1,
-    "regression_suite": 37
+    "regression_suite": 5264
   },
   "train_by_source": {
-    "SRC-003": 3,
-    "SRC-005": 3,
-    "SRC-008": 1,
-    "SRC-013": 5,
-    "SRC-015": 2
+    "SRC-003": 400,
+    "SRC-005": 499,
+    "SRC-008": 300,
+    "SRC-013": 493,
+    "SRC-015": 276
   },
   "train_by_field": {
-    "Body": 2,
-    "Title": 3,
-    "about_product": 3,
-    "issues.title": 2,
-    "review_content": 1,
-    "text": 3
+    "Body": 272,
+    "Title": 221,
+    "about_product": 499,
+    "issues.description": 276,
+    "review_content": 300,
+    "text": 400
   },
   "train_top_labels": [
     [
+      "product feature",
+      7108
+    ],
+    [
       "person",
-      45
+      5835
+    ],
+    [
+      "sentiment positive",
+      5797
     ],
     [
       "product",
-      26
-    ],
-    [
-      "product feature",
-      12
-    ],
-    [
-      "date",
-      8
-    ],
-    [
-      "organization",
-      2
-    ],
-    [
-      "technology",
-      2
-    ],
-    [
-      "error code",
-      2
-    ],
-    [
-      "code symbol",
-      1
+      3327
     ],
     [
       "software",
-      1
+      1105
+    ],
+    [
+      "organization",
+      1078
+    ],
+    [
+      "department",
+      1040
+    ],
+    [
+      "technology",
+      918
+    ],
+    [
+      "issue complaint",
+      719
+    ],
+    [
+      "date",
+      523
+    ],
+    [
+      "monetary amount",
+      505
+    ],
+    [
+      "sentiment negative",
+      486
+    ],
+    [
+      "code symbol",
+      347
+    ],
+    [
+      "error code",
+      223
+    ],
+    [
+      "infrastructure",
+      213
+    ],
+    [
+      "todo fixme",
+      64
+    ],
+    [
+      "location",
+      17
+    ],
+    [
+      "email address",
+      9
     ]
   ],
   "stage03_inputs": {
-    "mentions_accepted": 235,
-    "mentions_review": 52
+    "mentions_accepted": 83505,
+    "mentions_review": 0
   }
 }

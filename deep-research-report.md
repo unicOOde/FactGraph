@@ -1,5 +1,37 @@
 # FactoryMemory deep research and build plan
 
+## Challenge
+
+Most AI systems still reconstruct company reality at runtime: they pull scattered facts from mail, CRM, policies, tickets, docs, and chat, then hope the prompt is good enough. That does not scale.
+
+In this track, you do not start with an agent. You start with company data. We provide a simulated enterprise dataset including email, CRM, HR, policy documents, collaboration/workspace data, IT service data, and business records. Your job is to turn that raw company state into a real, inspectable context base AI can work with and collaborate on top of.
+
+This track starts with unstructured and semi-structured internal company data. It ends with a virtual file system plus graph that makes this company legible to both machines and humans.
+
+**Your Goal**
+
+Build a system that turns the dataset into a structured company memory:
+
+- a virtual file system that documents the business: static data (employees, customers, products), procedural knowledge (processes, SOPs, rules), and trajectory information (tasks, projects, progress)
+- explicit references both inside and outside the graph: links to other files, and links to the underlying source records where the information comes from
+- interface(s) that enable AI systems to efficiently retrieve context and both business users and AI systems to inspect, validate, edit, and extend the company memory
+
+**Criteria for a strong solution**
+
+- generalize beyond the provided dataset and data format
+- resolve easy information conflicts automatically and involve humans where ambiguity actually matters
+- preserve provenance at the fact level and update automatically when source facts change
+
+This is not a challenge about dumping markdown into folders or building a documentation chatbot. It is about designing a context base that is explainable, editable, robust under change, and useful in practice. Involve humans when it matters, and take over their work as much as possible where it does not.
+
+**Other Product Thoughts**
+
+- cover both graph construction and retrieval
+- treat the virtual file system as a product surface, not just storage
+- optimize for long-term maintainability by humans and machines; however, the goal shall be achieved
+
+---
+
 ## Project plan
 
 The strongest reading of this brief is not “build a smarter RAG agent”, but “compile messy company state into a maintained knowledge product”. Recent knowledge-graph construction work treats heterogeneous, semi-structured and unstructured sources as a natural fit for graph-based integration because graphs are schema-flexible, can carry origin and temporal metadata, and need explicit support for incremental maintenance; at the same time, entity["organization","Microsoft Research","research lab"]’s GraphRAG research and documentation separate entity-centred local retrieval from broader corpus-level global retrieval, which is exactly the distinction this hackathon brief is pushing you towards. FactoryMemory should therefore be a graph-backed company memory with generated, inspectable files on top, not a chatbot with a folder icon. citeturn8view0turn0search1turn7search1turn6search19
@@ -19,7 +51,7 @@ The winning story is: **“We made a company legible.”** The fastest way to co
 3. one fact traced all the way back to its source;
 4. one source update propagating through memory, graph, and risk status.
 
-That narrative maps cleanly to the brief’s real asks: inspectability, editability, provenance, robustness under change, and human involvement only where ambiguity matters.
+That narrative maps cleanly to the three judging criteria: **provenance at the fact level** (step 3), **automatic update propagation** (step 4), and **conflict resolution with human escalation** as the throughline. The generalization criterion is addressed by making the Python bridge the only extension point — adding a new source type requires no frontend changes.
 
 **MVP scope**
 
@@ -33,6 +65,7 @@ That narrative maps cleanly to the brief’s real asks: inspectability, editabil
 | Graph neighbourhood view for ACME | Graph analytics beyond neighbourhoods | Full document editing workflow |
 | Review queue with one resolvable and one escalated conflict | Rich diff timeline across many versions | Enterprise-grade sync engine |
 | Source update flow with before/after diff | Role-aware context policies | Generic Markdown dump |
+| Novel source type via Python bridge (generalization proof, TASK-20) | Additional source adapters | Live system integrations |
 
 **Non-goals**
 

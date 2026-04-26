@@ -1,0 +1,32 @@
+{
+  "tree": [
+    {
+      "name": "company", "type": "folder", "children": [
+        { "name": "people", "type": "folder", "children": [
+          { "name": "anna-meyer.md", "type": "file", "id": "person.anna-meyer" },
+          { "name": "jonas-keller.md", "type": "file", "id": "person.jonas-keller" }
+        ]},
+        { "name": "customers", "type": "folder", "open": true, "children": [
+          { "name": "acme-corp.md", "type": "file", "id": "customer.acme-corp", "active": true },
+          { "name": "globex.md", "type": "file", "id": "customer.globex" }
+        ]},
+        { "name": "products", "type": "folder", "children": [
+          { "name": "analytics-suite.md", "type": "file", "id": "product.analytics-suite" }
+        ]},
+        { "name": "policies", "type": "folder", "children": [
+          { "name": "security-review-policy.md", "type": "file", "id": "policy.sec_policy_R1" },
+          { "name": "renewal-approval-policy.md", "type": "file", "id": "policy.renewal_R1" }
+        ]},
+        { "name": "processes", "type": "folder", "children": [
+          { "name": "enterprise-renewal-process.md", "type": "file", "id": "process.ent-renewal" }
+        ]},
+        { "name": "projects", "type": "folder", "children": [
+          { "name": "acme-renewal-Q3.md", "type": "file", "id": "project.acme-renewal-q3" }
+        ]},
+        { "name": "tasks", "type": "folder", "children": [
+          { "name": "complete-security-review.md", "type": "file", "id": "task.sec-review" }
+        ]}
+      ]
+    }
+  ]
+}

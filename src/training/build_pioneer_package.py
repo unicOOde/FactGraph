@@ -33,6 +33,7 @@ STAGE03_DIR  = ROOT / "Pipeline" / "03_gliner_pilot_extraction"
 OUT_DIR      = ROOT / "Pipeline" / "04_pioneer_training_package"
 
 MANIFEST_FILE         = CONTRACT_DIR / "gliner_pilot_manifest.jsonl"
+POLICY_MANIFEST_FILE  = CONTRACT_DIR / "gliner_policy_manifest.jsonl"   # SRC-017 sections
 MENTIONS_FILE         = STAGE03_DIR / "mentions.jsonl"
 REVIEW_FILE           = STAGE03_DIR / "review_queue.jsonl"
 REJECTED_FILE         = STAGE03_DIR / "rejected_mentions.jsonl"
@@ -330,6 +331,8 @@ def main() -> None:
     pack_labels_map  = get_pack_labels(label_packs_cfg)
 
     manifest = load_manifest(MANIFEST_FILE)
+    if POLICY_MANIFEST_FILE.exists():
+        manifest.update(load_manifest(POLICY_MANIFEST_FILE))
     logger.info("Manifest: %d records", len(manifest))
 
     # Group accepted mentions by (source_id, record_id, field)

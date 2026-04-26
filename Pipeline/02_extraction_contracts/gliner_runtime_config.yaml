@@ -1,81 +1,95 @@
-# =============================================================================
-# gliner_runtime_config.yaml
-# GLiNER model and runtime parameters for the pilot extraction run.
-# Stage: 02_extraction_contracts → consumed by Stage 03 (run_pilot.py)
-# Generated: 2026-04-25
-# =============================================================================
-
-model_name: "knowledgator/gliner-multitask-large-v0.5"
-default_threshold: 0.50
-device: "auto"          # "auto" | "cpu" | "cuda" | "mps"
+backend: local
 batch_size: 8
-max_chars_per_chunk: 2500
-overlap_chars: 250
-
-# Per-pack confidence thresholds (override default_threshold)
-thresholds:
-  core_enterprise:       0.60
-  crm_support:           0.60
-  technical_it:          0.55
-  hr_resume:             0.60
-  policy_doc:            0.65
-
-# Review band: mentions in [threshold, threshold + review_margin) go to review_queue
-review_margin: 0.10
-
-# Chunking strategies keyed by strategy code (matches source_routing.yaml)
 chunking:
-  SW512-50:             # sentence window, ~512 tokens, 50-token overlap
-    max_chars: 2500
-    overlap_chars: 250
-    split_on: []        # no structural split — pure char windowing
-
-  MH-SW512-50:          # markdown header split first, then SW512-50 on each section
+  FB512:
     max_chars: 2500
     overlap_chars: 250
     split_on:
-      - "\n# "
-      - "\n## "
-      - "\n### "
-      - "Customer:"
-      - "Agent:"
+    - '
 
-  RS:                   # resume section boundary split
+      def '
+    - '
+
+      class '
+    - '
+
+      function '
+    - '
+
+      // '
+    - '
+
+      # '
+  MH-SW512-50:
+    max_chars: 2500
+    overlap_chars: 250
+    split_on:
+    - '
+
+      # '
+    - '
+
+      ## '
+    - '
+
+      ### '
+    - 'Customer:'
+    - 'Agent:'
+  RS:
     max_chars: 2500
     overlap_chars: 200
     split_on:
-      - "\n## "
-      - "\n### "
-      - "\nExperience"
-      - "\nEducation"
-      - "\nSkills"
-      - "\nCertification"
+    - '
 
-  FB512:                # function boundary split, fallback 512 tokens
+      ## '
+    - '
+
+      ### '
+    - '
+
+      Experience'
+    - '
+
+      Education'
+    - '
+
+      Skills'
+    - '
+
+      Certification'
+  SW512-50:
     max_chars: 2500
     overlap_chars: 250
-    split_on:
-      - "\ndef "
-      - "\nclass "
-      - "\nfunction "
-      - "\n// "
-      - "\n# "
-
-output:
-  base_dir: "Pipeline/03_gliner_pilot_extraction"
-  mentions: "mentions.jsonl"
-  review_queue: "review_queue.jsonl"
-  rejected_mentions: "rejected_mentions.jsonl"
-  report: "extraction_run_report.json"
-  logs_dir: "logs"
-  log_file: "gliner_pilot.log"
-
-# Dedup key for overlapping chunk merging
+    split_on: []
 dedup_key_fields:
-  - source_id
-  - record_id
-  - field
-  - label
-  - normalized_text
-  - char_start
-  - char_end
+- source_id
+- record_id
+- field
+- label
+- normalized_text
+- char_start
+- char_end
+default_threshold: 0.5
+device: auto
+max_chars_per_chunk: 2500
+model_name: knowledgator/gliner-multitask-large-v0.5
+output:
+  base_dir: Pipeline/03_gliner_pilot_extraction
+  log_file: gliner_pilot.log
+  logs_dir: logs
+  mentions: mentions.jsonl
+  rejected_mentions: rejected_mentions.jsonl
+  report: extraction_run_report.json
+  review_queue: review_queue.jsonl
+overlap_chars: 250
+pioneer:
+  api_key_env: PIONEER_API_KEY
+  endpoint_env: PIONEER_ENDPOINT
+  model_id: dbdc3f65-57db-4ae3-b473-4901c5f2b6b6
+review_margin: 0.1
+thresholds:
+  core_enterprise: 0.6
+  crm_support: 0.6
+  hr_resume: 0.6
+  policy_doc: 0.65
+  technical_it: 0.55

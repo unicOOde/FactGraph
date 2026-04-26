@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "kind": "fact", "title": "Dashboard latency issue", "from": "Open", "to": "Resolved", "when": "2 min ago" },
+    { "kind": "file", "title": "/customers/acme-corp.md", "detail": "Updated open risks", "when": "2 min ago" },
+    { "kind": "graph", "title": "INC-882 no longer blocks ACME Renewal Q3", "when": "2 min ago" },
+    { "kind": "fact", "title": "Renewal status", "from": "Conflicted", "to": "On track", "when": "5 min ago" },
+    { "kind": "file", "title": "/projects/acme-renewal-Q3.md", "detail": "Risk lowered", "when": "5 min ago" }
+  ]
+}

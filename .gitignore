@@ -1,5 +1,6 @@
 # Python virtual environment
 .venv/
+.env
 
 # Data files
 Dataset/
@@ -36,6 +37,18 @@ Thumbs.db
 # HuggingFace model cache (downloaded on first run to ~/.cache/huggingface/)
 # Already outside repo — listed here as a reminder not to copy it in
 # models/
+
+# Pioneer training artifacts
+Pipeline/04_pioneer_training_package/training_state.json
+Pipeline/04_pioneer_training_package/model_weights/
+
+# Frontend generated API data (written by build_app_snapshot.py — do not commit)
+app/public/api/entity-*.json
+app/public/api/snapshot.json
+
+# Frontend build output and dependencies
+app/dist/
+app/node_modules/
 
 # Temp files
 *.tmp

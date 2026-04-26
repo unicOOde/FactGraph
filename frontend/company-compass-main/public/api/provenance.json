@@ -1,0 +1,29 @@
+{
+  "fact_secreview": {
+    "claim": "Security review is required before ACME renewal can be completed.",
+    "source": "security-review-policy.md",
+    "section": "Enterprise customer renewals",
+    "excerpt": "All enterprise renewals above €100k require security review approval before signature.",
+    "observed": "2026-04-24 09:12",
+    "confidence": 0.96,
+    "filesUsed": 3
+  },
+  "fact_latency": {
+    "claim": "Dashboard latency issue reported by customer.",
+    "source": "tickets/INC-882.json",
+    "section": "Description",
+    "excerpt": "Customer reports dashboards loading > 8s after Q2 update.",
+    "observed": "2026-04-22 14:30",
+    "confidence": 0.88,
+    "filesUsed": 2
+  },
+  "fact_owner": {
+    "claim": "Anna Meyer is the account owner for ACME Corp.",
+    "source": "crm/deal_431",
+    "section": "Owner",
+    "excerpt": "Account owner: anna.meyer@company.com",
+    "observed": "2026-04-20 10:01",
+    "confidence": 0.99,
+    "filesUsed": 4
+  }
+}

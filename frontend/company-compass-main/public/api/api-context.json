@@ -1,0 +1,12 @@
+{
+  "entity": { "id": "customer.acme-corp", "type": "customer", "name": "ACME Corp" },
+  "summary": "ACME Corp is an enterprise customer using Analytics Suite. Renewal is at risk because security review approval is unresolved and a dashboard latency issue was reported.",
+  "key_facts": [
+    { "claim": "Account owner is Anna Meyer", "confidence": 0.98, "sources": ["hr.emp_12", "crm.deal_431"] },
+    { "claim": "Security review required before renewal", "confidence": 0.96, "sources": ["policy.sec_policy_R1"] },
+    { "claim": "Renewal status is conflicted", "confidence": 0.72, "sources": ["crm.deal_431", "email.thread_119"], "status": "needs_review" }
+  ],
+  "active_conflicts": 1,
+  "related_entities": ["person.anna-meyer", "product.analytics-suite", "ticket.inc-882-dashboard"],
+  "last_updated": "2026-04-25T10:42:11Z"
+}

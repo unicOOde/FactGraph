@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.extraction.contract_loader import load_contract
-from src.extraction.gliner_runner import GlinerRunner
+from src.extraction.pioneer_runner import create_runner
 from src.extraction.chunking import chunk_text
 from src.extraction.mention_schema import new_mention
 from src.extraction.validation import validate_mention
@@ -41,20 +41,22 @@ def _dedup_key(mention_dict: dict, key_fields: list[str]) -> tuple:
 
 
 def main() -> None:
+    import os
     contract = load_contract(CONTRACT_DIR)
     runtime = contract.runtime
     output_cfg = runtime.get("output", {})
 
     output_dir = ROOT / output_cfg.get("base_dir", "Pipeline/03_gliner_pilot_extraction")
+    if os.environ.get("OUTPUT_DIR"):
+        output_dir = ROOT / os.environ["OUTPUT_DIR"]
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest_file = Path(os.environ["MANIFEST_PATH"]) if os.environ.get("MANIFEST_PATH") else MANIFEST_FILE
 
     log_file = output_dir / output_cfg.get("logs_dir", "logs") / output_cfg.get("log_file", "gliner_pilot.log")
     logger = setup_logging(log_file)
 
-    runner = GlinerRunner(
-        model_name=runtime.get("model_name", "knowledgator/gliner-multitask-large-v0.5"),
-        device=runtime.get("device", "auto"),
-    )
+    runner = create_runner(runtime)
 
     review_margin = contract.get_review_margin()
     dedup_keys = contract.dedup_key_fields
@@ -72,9 +74,9 @@ def main() -> None:
     label_counter: Counter = Counter()
     known_issues: list[str] = []
 
-    logger.info("Reading manifest: %s", MANIFEST_FILE)
+    logger.info("Reading manifest: %s", manifest_file)
 
-    for item in read_jsonl(MANIFEST_FILE):
+    for item in read_jsonl(manifest_file):
         source_id = item["source_id"]
         field = item["field"]
         text = item.get("text", "")

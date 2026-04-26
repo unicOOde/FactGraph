@@ -38,12 +38,13 @@ Dataset/                          ← 17 raw sources (JSON, CSV, PDF) — never 
 Pipeline/
   01_source_analysis/             ← Stage 01 complete: source_data_analysis.json
   02_extraction_contracts/        ← Stage 02 complete: 10 contract files
-  03_gliner_pilot_extraction/     ← Stage 03 complete: GLiNER extraction output
-  04_pioneer_training_package/    ← Stage 04 complete: Pioneer fine-tune training package
-  05_entity_resolution/           ← Stage 05 complete: resolved nodes, edges, graph export
+  03_gliner_pilot_extraction/     ← Stage 03 complete: 83,505 accepted mentions
+  04_pioneer_training_package/    ← Stage 04 complete: Pioneer training package + job running
+  05_entity_resolution/           ← Stage 05 complete: 3,625 nodes · 26,996 edges
+app/                              ← Frontend app (Vite + React + TypeScript + shadcn/ui)
 src/                              ← Python pipeline code (Stage 03+)
-scripts/                          ← Standalone scripts (smoke tests, etc.)
-tasks/                            ← Task specs for each pipeline stage
+scripts/                          ← Standalone scripts (smoke tests, data bridge)
+tasks/                            ← Task specs (TASK-09 done; TASK-10 through TASK-20 pending)
 gliner.md                         ← GLiNER strategy reference
 ```
 
@@ -51,46 +52,73 @@ gliner.md                         ← GLiNER strategy reference
 
 **Stage 01** (`Pipeline/01_source_analysis/source_data_analysis.json`) — Profiled all 17 sources. Established entity anchors, global join keys, and 13 data quality risks (DQR-001 through DQR-013). **Complete.**
 
-**Stage 02** (`Pipeline/02_extraction_contracts/`) — Schema-driven extraction contract for GLiNER. **Complete.** All 10 contract files present, including `gliner_pilot_manifest.jsonl` (49 pilot records across 12 sources). See files below.
+**Stage 02** (`Pipeline/02_extraction_contracts/`) — Schema-driven extraction contract for GLiNER. **Complete.** All 10 contract files present. `gliner_pilot_manifest.jsonl` scaled from 49-record pilot to **5,326 records** across 11 sources via `scripts/build_full_manifest.py`. See files below.
 
-**Stage 03** (`Pipeline/03_gliner_pilot_extraction/`) — Pilot GLiNER extraction. **Complete.** 49 manifest records → 235 accepted mentions, 52 review, across all 5 label packs. Outputs: `mentions.jsonl`, `review_queue.jsonl`, `rejected_mentions.jsonl`, `extraction_run_report.json`. Python code in `src/extraction/`. Spec: `tasks/TASK-03-run-gliner-pilot-extraction.md`.
+**Stage 03** (`Pipeline/03_gliner_pilot_extraction/`) — Full-scale entity extraction. **Complete.** Pilot: 49 records → 235 accepted, 52 review. Full manifest (5,326 rows via Pioneer backend): **83,505 accepted mentions**, 18 labels. Outputs: `mentions.jsonl`, `review_queue.jsonl`, `rejected_mentions.jsonl`, `extraction_run_report.json`. Backend controlled by `EXTRACTION_BACKEND` env var (`local` | `pioneer`).
 
-**Stage 04** (`Pipeline/04_pioneer_training_package/`) — Pioneer.ai fine-tuning package built from Stage 03 outputs. **Complete.** 14 train examples, 70 eval examples (8 domain slices), 10 hard negatives, 37 regression tests. Generator: `src/training/build_pioneer_package.py`.
+**Stage 04** (`Pipeline/04_pioneer_training_package/`) — Pioneer.ai fine-tuning package from full-scale Stage 03 output. **Complete.** Dataset `inazuma-ner-v1` uploaded to Pioneer (1,978 records, 18 labels, 80/20 split, `dataset_id: f7ddb364`). Training job `dbdc3f65` running on Modal L4. Generator: `src/training/build_pioneer_package.py`. Training pipeline: `scripts/pioneer_training_pipeline.py`.
+
+**Stage 05** (`Pipeline/05_entity_resolution/`) — Entity resolution and full graph export. **Complete.** 3,625 nodes · 26,996 edges. Fuzzy match thresholds: person ≥ 0.85, product ≥ 0.80, org ≥ 0.80. Generator: `src/resolution/build_graph.py`.
 
 ## Installation (Stage 03+)
 
 ```bash
-pip install gliner pydantic pyyaml tqdm pandas
+pip install gliner pydantic pyyaml tqdm pandas requests python-dotenv
 ```
 
 GLiNER model: `knowledgator/gliner-multitask-large-v0.5`
 
-Smoke test:
+Backend selection — set in `.env` (copied from `.env.example`):
+```
+EXTRACTION_BACKEND=local     # or "pioneer" to use Pioneer.ai inference endpoint
+PIONEER_ENDPOINT=https://api.pioneer.ai/inference
+PIONEER_API_KEY=your-key
+```
+`EXTRACTION_BACKEND` overrides the `backend:` key in `gliner_runtime_config.yaml`.
+
+Smoke tests:
 ```bash
-python scripts/smoke_test_gliner.py
+python scripts/smoke_test_gliner.py    # local GLiNER
+python scripts/smoke_test_pioneer.py   # Pioneer.ai endpoint
 ```
 
 ## Stage 03 Python Structure
 
-When implementing Stage 03, code goes in:
-
 ```
 src/
   extraction/
-    gliner_runner.py      ← GlinerRunner class wrapping GLiNER.from_pretrained()
-    chunking.py           ← Text chunking strategies (short_text/long_text/transcript/policy)
+    run_pilot.py          ← main entry point: reads manifest, runs extraction, writes output
+    gliner_runner.py      ← GlinerRunner wrapping GLiNER.from_pretrained()
+    pioneer_runner.py     ← PioneerRunner (Pioneer.ai API) + create_runner() factory
+    chunking.py           ← SW512-50 / MH-SW512-50 / RS / FB512 strategies
     mention_schema.py     ← Pydantic Mention model matching provenance_schema.json
     contract_loader.py    ← Loads all 02_extraction_contracts/ YAML files
     validation.py         ← Enforces validation_rules.yaml on each mention
-    run_pilot.py          ← Main entry point: reads manifest, runs GLiNER, writes output
   utils/
     io.py                 ← JSONL read/write helpers
     logging.py
+scripts/
+  build_full_manifest.py       ← builds 5,326-row manifest from all 11 GLiNER sources
+  build_policy_manifest.py     ← builds manifest for SRC-017 policy PDFs
+  merge_policy_mentions.py     ← merges policy mentions into main extraction output
+  pioneer_training_pipeline.py ← upload dataset → start training job → poll → download model
+  smoke_test_gliner.py         ← local GLiNER connectivity test
+  smoke_test_pioneer.py        ← Pioneer.ai endpoint connectivity test
+  validate_pioneer_package.py  ← validates Stage 04 output completeness
 ```
 
-Run the pilot:
+`create_runner(runtime_config)` in `pioneer_runner.py` reads `EXTRACTION_BACKEND` and returns either `GlinerRunner` or `PioneerRunner`. Both expose the same `extract(text, labels, threshold)` interface so `run_pilot.py` needs no branching.
+
+Pioneer API: `POST PIONEER_ENDPOINT`, header `X-API-Key`, body `{model_id, text, schema: {entities: [...]}}`, response `{result: {entities: {label: [span_text, ...]}}}`. Position offsets located via `str.find()`.
+
+Run extraction:
 ```bash
 python src/extraction/run_pilot.py
+```
+
+Rebuild manifest (scales from 49-record pilot to full dataset):
+```bash
+python scripts/build_full_manifest.py
 ```
 
 Outputs to `Pipeline/03_gliner_pilot_extraction/`: `mentions.jsonl`, `review_queue.jsonl`, `rejected_mentions.jsonl`, `extraction_run_report.json`.
@@ -135,6 +163,51 @@ Outputs to `Pipeline/05_entity_resolution/`: `nodes.jsonl`, `edges.jsonl`, `reso
 - Fuzzy match thresholds: person ≥ 0.85, product ≥ 0.80, organization ≥ 0.80 (from ontology.yaml)
 - 72 attribute mentions (date, skill, etc.) pass through with `canonical_entity_id: null`
 
+## Frontend App (`app/`)
+
+Vite 5 + React 18 + TypeScript + Tailwind CSS + shadcn/ui. All 10 screens already implemented. TASK-09 complete.
+
+```
+app/
+  src/
+    pages/
+      memory/       ← entity file viewer (MemoryPage + file tree)
+      sources/      ← data source list
+      build/        ← pipeline build steps progress
+      conflicts/    ← conflict list and resolution
+      graph/        ← SVG entity graph (circle-layout auto-pos)
+      api-context/  ← AI context bundle viewer
+      updates/      ← source update diff view
+      changelog/    ← memory change log
+      review/       ← human review queue
+      settings/     ← reset edits, preferences
+    lib/
+      api/
+        types.ts      ← all response type definitions (single source of truth)
+        endpoints.ts  ← typed routes to app/public/api/*.json
+        client.ts     ← fetch wrapper (reads VITE_API_BASE)
+  public/
+    api/            ← static JSON files read by the app (written by build_app_snapshot.py)
+```
+
+**Running the frontend:**
+```bash
+cd app
+npm install
+npm run dev       # dev server at http://localhost:5173
+npm run build     # production build to app/dist/
+npm test          # Vitest smoke tests
+```
+
+**Data bridge — TASK-10 (pending):**  
+`scripts/build_app_snapshot.py` writes 10 JSON files to `app/public/api/` that match the shapes in `types.ts`. Run this before `npm run dev` to populate real Inazuma data. Key outputs: `entity-{id}.json` per entity, `graph.json` (top-60 subgraph), `conflicts.json`, `provenance.json`, `files.json` (virtual tree), `snapshot.json` (builtAt timestamp).
+
+**Generalization proof — TASK-20 (pending):**  
+`python scripts/build_app_snapshot.py --include-contacts` ingests `scripts/contacts_fixture.json` as a novel source type. No frontend changes required.
+
+**Entity routing:**  
+`api.entity(id)` → `GET /api/entity-{id}.json`. The hero entity for demos is `emp_9001` (Sophia Brown).
+
 ## Key Architecture Decisions
 
 ### GLiNER Is Never Used on Structured ID Fields
@@ -152,7 +225,7 @@ All deterministic edges (e.g. `REPORTS_TO`, `PURCHASED_PRODUCT`, `RAISED_TICKET`
 
 ### GLiNER Targets: Prose Fields Only
 
-From `source_routing.yaml`, the 9 sources with GLiNER-eligible fields:
+From `source_routing.yaml`, the 11 sources with GLiNER-eligible fields in the current manifest (SRC-017 PDF expansion excluded — no PDF library available):
 
 | Source | Field | Label Pack |
 |--------|-------|------------|
@@ -211,7 +284,7 @@ All files in `Pipeline/02_extraction_contracts/`:
 | `provenance_schema.json` | JSON Schema (draft 2020-12) for full mention provenance — validated before graph write |
 | `validation_rules.yaml` | 25 rules encoding all DQR flags and structural invariants |
 | `pilot_gold_sample_template.jsonl` | 19 annotation task templates (16 pending + 3 negative examples) |
-| `gliner_pilot_manifest.jsonl` | 49 pilot records (3–8 per source/field) across 12 GLiNER-eligible sources — consumed by `run_pilot.py` |
+| `gliner_pilot_manifest.jsonl` | 5,326 records across 11 sources — generated by `scripts/build_full_manifest.py`, consumed by `run_pilot.py` |
 
 ## Dataset Sources Quick Reference
 

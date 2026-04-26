@@ -1,0 +1,13 @@
+{
+  "lastSyncedMinutesAgo": 1,
+  "totalRecords": 34,
+  "items": [
+    { "id": "email", "name": "Emails", "icon": "mail", "count": 6, "newCount": 2, "color": "info" },
+    { "id": "crm", "name": "CRM Records", "icon": "database", "count": 5, "newCount": 1, "color": "success" },
+    { "id": "hr", "name": "HR Records", "icon": "users", "count": 4, "newCount": 0, "color": "warning" },
+    { "id": "policies", "name": "Policy Documents", "icon": "fileText", "count": 3, "newCount": 0, "color": "primary" },
+    { "id": "slack", "name": "Workspace (Slack)", "icon": "messageSquare", "count": 7, "newCount": 3, "color": "primary" },
+    { "id": "tickets", "name": "IT Service Tickets", "icon": "ticket", "count": 6, "newCount": 1, "color": "destructive" },
+    { "id": "business", "name": "Business Records", "icon": "briefcase", "count": 3, "newCount": 0, "color": "info" }
+  ]
+}

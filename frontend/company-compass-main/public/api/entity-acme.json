@@ -1,0 +1,25 @@
+{
+  "id": "customer.acme-corp",
+  "path": "/company/customers/acme-corp.md",
+  "name": "ACME Corp",
+  "type": "Customer",
+  "lastUpdated": "2 min ago",
+  "summary": "ACME Corp is an enterprise customer using Analytics Suite. The Q3 renewal is at risk because security review approval is unresolved and a dashboard latency issue was reported.",
+  "keyFacts": [
+    { "id": "fact_owner", "label": "Account owner", "value": "Anna Meyer", "confidence": "high" },
+    { "id": "fact_product", "label": "Product", "value": "Analytics Suite", "confidence": "high" },
+    { "id": "fact_renewal", "label": "Renewal date", "value": "2026-08-31", "confidence": "high" },
+    { "id": "fact_status", "label": "Renewal status", "value": "Conflicted", "confidence": "medium" },
+    { "id": "fact_secreview", "label": "Security review required before renewal", "value": "", "confidence": "high" },
+    { "id": "fact_latency", "label": "Dashboard latency issue", "value": "Open", "confidence": "medium" }
+  ],
+  "openRisks": [
+    "Renewal may be blocked by missing security review.",
+    "Customer reported dashboard latency issues."
+  ],
+  "recentChanges": [
+    { "kind": "fact", "title": "Fact updated", "detail": "Dashboard latency issue", "from": "Open", "to": "Resolved" },
+    { "kind": "file", "title": "File updated", "detail": "/customers/acme-corp.md" },
+    { "kind": "graph", "title": "Graph updated", "detail": "INC-882 no longer blocks ACME Renewal Q3" }
+  ]
+}

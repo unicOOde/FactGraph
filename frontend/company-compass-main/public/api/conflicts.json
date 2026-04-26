@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": "conf_1",
+      "severity": "HIGH",
+      "title": "ACME renewal status",
+      "sources": [
+        { "label": "CRM", "ref": "deal_431", "claim": "Renewal on track", "observed": "2026-04-23 10:10", "confidence": 0.92 },
+        { "label": "Email", "ref": "thread_119", "claim": "Renewal is blocked until security review is complete", "observed": "2026-04-24 14:32", "confidence": 0.87 }
+      ],
+      "why": "These sources disagree on the renewal status. This impacts revenue forecasting and customer communication.",
+      "recommended": "Human review required"
+    },
+    {
+      "id": "conf_2",
+      "severity": "MEDIUM",
+      "title": "Account owner email",
+      "sources": [
+        { "label": "HR", "ref": "hr.emp_12", "claim": "anna.meyer@company.com", "observed": "2026-03-01", "confidence": 0.99 },
+        { "label": "CRM", "ref": "deal_431", "claim": "a.meyer@company.com", "observed": "2026-04-12", "confidence": 0.71 }
+      ],
+      "why": "Likely formatting drift in CRM. Low impact, but agents will pick the wrong identity.",
+      "recommended": "Auto-merge with HR as source of truth"
+    },
+    {
+      "id": "conf_3",
+      "severity": "LOW",
+      "title": "Product tier name",
+      "sources": [
+        { "label": "CRM", "ref": "deal_431", "claim": "Analytics Suite Pro", "observed": "2026-04-12", "confidence": 0.8 },
+        { "label": "Slack", "ref": "msg_8821", "claim": "Analytics Suite (Pro tier)", "observed": "2026-04-18", "confidence": 0.6 }
+      ],
+      "why": "Naming variant. Safe to merge.",
+      "recommended": "Auto-merge"
+    }
+  ]
+}

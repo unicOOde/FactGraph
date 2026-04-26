@@ -1,0 +1,37 @@
+{
+  "records_processed": 396,
+  "chunks_processed": 419,
+  "mentions_accepted": 2992,
+  "mentions_for_review": 0,
+  "mentions_rejected": 0,
+  "label_pack_stats": {
+    "policy_doc": 2992
+  },
+  "top_labels": [
+    [
+      "data category",
+      766
+    ],
+    [
+      "role or position",
+      703
+    ],
+    [
+      "organization",
+      537
+    ],
+    [
+      "policy obligation",
+      493
+    ],
+    [
+      "regulation",
+      264
+    ],
+    [
+      "placeholder",
+      229
+    ]
+  ],
+  "known_issues": []
+}
